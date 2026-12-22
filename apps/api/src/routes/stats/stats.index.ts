@@ -5,7 +5,11 @@ import { getIrsEstimatedTaxQuarter, type IrsQuarter } from "@solo-ledger/shared"
 import { createRouter } from "../../lib/create-app.js";
 
 const statsQuerySchema = z.object({
-  year: z.coerce.number().int().min(2000).max(2100).optional(),
+  year: z
+    .string()
+    .regex(/^\d{4}$/)
+    .transform(Number)
+    .optional(),
 });
 
 const dashboardStatsSchema = z.object({

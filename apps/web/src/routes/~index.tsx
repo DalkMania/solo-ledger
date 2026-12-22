@@ -12,12 +12,15 @@ export const Route = createFileRoute("/")({
 });
 
 function DashboardPage() {
-  const { year } = Route.useSearch();
+  const { year: searchYear } = Route.useSearch();
+  const year = searchYear ?? new Date().getFullYear();
 
   const { data, isLoading } = useQuery({
     queryKey: ["stats", year],
     queryFn: async () => {
-      const res = await api.api.stats.$get({ query: { year: String(year) } });
+      const res = await api.api.stats.$get({
+        query: { year: String(year) },
+      });
       if (!res.ok) throw new Error("Failed to load 1099 stats");
       return res.json();
     },
