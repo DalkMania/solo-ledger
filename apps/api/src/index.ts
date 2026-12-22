@@ -18,6 +18,7 @@ const documentGenerator: DocumentGenerator =
         templateDocId: process.env.GOOGLE_TEMPLATE_DOC_ID,
         outputDriveFolderId: process.env.GOOGLE_DRIVE_FOLDER_ID,
         serviceAccountKeyPath: process.env.GOOGLE_SERVICE_ACCOUNT_KEY_PATH,
+        savePdfToDrive: false,
       })
     : {
         async generateInvoicePdf() {

@@ -10,12 +10,13 @@ const migrationsFolder = fileURLToPath(new URL("../../db/migrations", import.met
 
 describe("Invoices & 1099 Stats API", () => {
   let db: ReturnType<typeof createDb>;
+  let services: ReturnType<typeof createFakeServices>;
   let client: ReturnType<typeof testClient<ReturnType<typeof buildApp>>>;
 
   beforeEach(async () => {
     db = createDb(":memory:");
     await migrate(db, { migrationsFolder });
-    const services = createFakeServices();
+    services = createFakeServices();
     const app = buildApp(db, services);
     client = testClient(app);
   });
@@ -69,5 +70,56 @@ describe("Invoices & 1099 Stats API", () => {
     expect(statsAfter.summary.taxReserveCents).toBe(45000);
     expect(statsAfter.summary.safeToSpendCents).toBe(105000);
     expect(statsAfter.irsQuarters.find((q) => q.quarter === "Q2")?.taxReserveCents).toBe(45000);
+  });
+
+  it("generates a Google Doc + local PDF with structured line items", async () => {
+    const clientRes = await client.api.clients.$post({
+      json: {
+        name: "Globex Corp",
+        email: "ap@globex.test",
+        company: "Globex",
+        defaultRateCents: 20000,
+        paymentTermsDays: 15,
+      },
+    });
+    if (clientRes.status !== 201) throw new Error("Expected 201");
+    const createdClient = await clientRes.json();
+
+    const invRes = await client.api.invoices.$post({
+      json: {
+        clientId: createdClient.id,
+        invoiceNumber: "INV-2026-002",
+        status: "draft",
+        issueDate: "2026-05-01",
+        dueDate: "2026-05-16",
+        taxRateBps: 3000,
+        notes: "Thank you for your business",
+        lineItems: [{ description: "System Architecture", quantity: 5, unitPriceCents: 20000 }],
+      },
+    });
+    if (invRes.status !== 201) throw new Error("Expected 201");
+    const invoice = await invRes.json();
+
+    const pdfRes = await client.api.invoices[":id"]["generate-pdf"].$post({
+      param: { id: invoice.id },
+    });
+
+    expect(pdfRes.status).toBe(200);
+    if (pdfRes.status !== 200) throw new Error("Expected 200");
+    const updatedInvoice = await pdfRes.json();
+
+    expect(updatedInvoice.googleDocId).toBe("fake-doc-INV-2026-002");
+    expect(updatedInvoice.localPdfPath).toBe("/fake/invoices/INV-2026-002.pdf");
+
+    expect(services.documentGenerator.calls).toHaveLength(1);
+    expect(services.documentGenerator.calls[0]?.lineItems).toEqual([
+      {
+        title: "System Architecture",
+        quantity: "5",
+        unitPriceFormatted: "$200.00",
+        amountFormatted: "$1000.00",
+      },
+    ]);
+    expect(services.pdfStorage.savedFiles.has("INV-2026-002.pdf")).toBe(true);
   });
 });

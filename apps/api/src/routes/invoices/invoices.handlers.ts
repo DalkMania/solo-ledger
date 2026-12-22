@@ -188,7 +188,12 @@ export const generatePdf: RouteHandler<GeneratePdfRoute, AppBindings> = async (c
     clientName: invoice.client.name,
     clientCompany: invoice.client.company,
     clientEmail: invoice.client.email,
-    lineItemsFormatted,
+    lineItems: invoice.lineItems.map((item) => ({
+      title: item.description,
+      quantity: String(item.quantity),
+      unitPriceFormatted: formatUsd(item.unitPriceCents),
+      amountFormatted: formatUsd(item.lineTotalCents),
+    })),
     subtotalFormatted: formatUsd(invoice.subtotalCents),
     notes: invoice.notes ?? "",
   });

@@ -39,6 +39,18 @@ export class GoogleDocsGenerator implements DocumentGenerator {
       throw new Error("Google Drive failed to return a file ID for copied template");
     }
 
+    const MAX_TEMPLATE_ROWS = 5;
+    const itemReplacements: Record<string, string> = {};
+
+    for (let i = 0; i < MAX_TEMPLATE_ROWS; i++) {
+      const rowNum = i + 1;
+      const item = payload.lineItems[i];
+      itemReplacements[`{{ITEM_${rowNum}_TITLE}}`] = item?.title ?? "";
+      itemReplacements[`{{ITEM_${rowNum}_QTY}}`] = item?.quantity ?? "";
+      itemReplacements[`{{ITEM_${rowNum}_PRICE}}`] = item?.unitPriceFormatted ?? "";
+      itemReplacements[`{{ITEM_${rowNum}_AMOUNT}}`] = item?.amountFormatted ?? "";
+    }
+
     // 2. Replace template placeholders
     const replacements: Record<string, string> = {
       "{{INVOICE_NUMBER}}": payload.invoiceNumber,
@@ -47,9 +59,9 @@ export class GoogleDocsGenerator implements DocumentGenerator {
       "{{CLIENT_NAME}}": payload.clientName,
       "{{CLIENT_COMPANY}}": payload.clientCompany ?? "",
       "{{CLIENT_EMAIL}}": payload.clientEmail,
-      "{{LINE_ITEMS}}": payload.lineItemsFormatted,
       "{{SUBTOTAL}}": payload.subtotalFormatted,
       "{{NOTES}}": payload.notes,
+      ...itemReplacements,
     };
 
     await this.docs.documents.batchUpdate({

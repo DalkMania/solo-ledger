@@ -1,3 +1,10 @@
+export interface InvoiceLineItemDocumentPayload {
+  title: string;
+  quantity: string;
+  unitPriceFormatted: string;
+  amountFormatted: string;
+}
+
 export interface InvoiceDocumentPayload {
   invoiceNumber: string;
   issueDate: string;
@@ -5,7 +12,7 @@ export interface InvoiceDocumentPayload {
   clientName: string;
   clientCompany: string | null;
   clientEmail: string;
-  lineItemsFormatted: string;
+  lineItems: InvoiceLineItemDocumentPayload[];
   subtotalFormatted: string;
   notes: string;
 }
