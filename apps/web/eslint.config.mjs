@@ -1,5 +1,5 @@
+import createConfig from "@solo-ledger/eslint-config/create-config";
 import pluginQuery from "@tanstack/eslint-plugin-query";
-import createConfig from "@tasks-app/eslint-config/create-config";
 
 export default createConfig(
   {
@@ -19,6 +19,13 @@ export default createConfig(
           ignore: ["README.md", "__root.tsx"],
         },
       ],
+      "react-refresh/only-export-components": [
+        "warn",
+        {
+          allowExportNames: ["Route"],
+        },
+      ],
     },
+    files: ["src/routes/**/*.tsx"],
   },
 );

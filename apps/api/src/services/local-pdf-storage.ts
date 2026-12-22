@@ -1,3 +1,5 @@
+import type { Buffer } from "node:buffer";
+
 import { mkdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 

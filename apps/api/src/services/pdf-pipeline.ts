@@ -1,3 +1,5 @@
+import type { Buffer } from "node:buffer";
+
 export type InvoiceLineItemDocumentPayload = {
   title: string;
   quantity: string;

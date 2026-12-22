@@ -193,13 +193,6 @@ export const generatePdf: RouteHandler<GeneratePdfRoute, AppBindings> = async (c
     return c.json({ message: "Invoice not found" }, HttpStatusCodes.NOT_FOUND);
   }
 
-  const lineItemsFormatted = invoice.lineItems
-    .map(
-      item =>
-        `${item.description} (${item.quantity} × ${formatUsd(item.unitPriceCents)}) — ${formatUsd(item.lineTotalCents)}`,
-    )
-    .join("\n");
-
   const { googleDocId, pdfBuffer } = await documentGenerator.generateInvoicePdf({
     invoiceNumber: invoice.invoiceNumber,
     issueDate: invoice.issueDate,

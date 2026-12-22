@@ -32,7 +32,7 @@ export default function createConfig(options, ...userConfigs) {
           "error",
           {
             case: "kebabCase",
-            ignore: ["src/db/migrations/**", "generated-invoices/**", "public/**", "README.md"],
+            ignore: ["README.md"],
           },
         ],
       },

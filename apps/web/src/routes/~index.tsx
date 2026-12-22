@@ -1,12 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+
 import { api } from "../lib/api";
 import { formatCurrency } from "../lib/format";
 
 export const Route = createFileRoute("/")({
   validateSearch: (search: Record<string, unknown>): { year?: number | undefined } => ({
-    year: search.year ? Number(search.year) : undefined,
+    year: search.year
+      ? Number(search.year)
+      : undefined,
   }),
   component: DashboardPage,
 });
@@ -19,18 +22,28 @@ function DashboardPage() {
     queryKey: ["stats", year],
     queryFn: async () => {
       const res = await api.api.stats.$get({
-        query: { year: String(year) },
+        query: {
+          year: String(year),
+        },
       });
-      if (!res.ok) throw new Error("Failed to load 1099 stats");
+      if (!res.ok)
+        throw new Error("Failed to load 1099 stats");
       return res.json();
     },
   });
 
   if (isLoading || !data) {
-    return <div className="text-slate-400">Loading {year} 1099 ledger...</div>;
+    return (
+      <div className="text-slate-400">
+        Loading
+        {year}
+        {" "}
+        1099 ledger...
+      </div>
+    );
   }
 
-  const chartData = data.monthly.map((m) => ({
+  const chartData = data.monthly.map(m => ({
     month: m.month,
     Billed: m.billedCents / 100,
     SafeToSpend: (m.collectedCents - m.taxReserveCents) / 100,
@@ -40,7 +53,11 @@ function DashboardPage() {
   return (
     <div className="space-y-8">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold">{data.taxYear} 1099 Income & Tax Overview</h1>
+        <h1 className="text-2xl font-bold">
+          {data.taxYear}
+          {" "}
+          1099 Income & Tax Overview
+        </h1>
       </div>
 
       {/* KPI Summary Cards */}
@@ -67,10 +84,10 @@ function DashboardPage() {
             <BarChart data={chartData}>
               <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
               <XAxis dataKey="month" stroke="#94a3b8" />
-              <YAxis stroke="#94a3b8" tickFormatter={(v) => `$${v}`} />
+              <YAxis stroke="#94a3b8" tickFormatter={v => `$${v}`} />
               <Tooltip
                 contentStyle={{ backgroundColor: "#0f172a", borderColor: "#334155" }}
-                formatter={(value) => `$${Number(value ?? 0).toFixed(2)}`}
+                formatter={value => `$${Number(value ?? 0).toFixed(2)}`}
               />
               <Legend />
               <Bar dataKey="Billed" fill="#64748b" radius={[4, 4, 0, 0]} />
@@ -85,11 +102,14 @@ function DashboardPage() {
       <section className="rounded-xl border border-slate-800 bg-slate-900 p-6">
         <h2 className="mb-4 text-base font-semibold text-slate-200">IRS 1040-ES Quarterly Estimated Tax Buckets</h2>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {data.irsQuarters.map((q) => (
+          {data.irsQuarters.map(q => (
             <div key={q.quarter} className="rounded-lg border border-slate-800 bg-slate-950/60 p-4">
               <div className="text-xs font-semibold uppercase tracking-wider text-slate-400">{q.quarter}</div>
               <div className="mt-2 text-lg font-bold text-amber-400">{formatCurrency(q.taxReserveCents)}</div>
-              <div className="mt-1 text-xs text-slate-400">Collected: {formatCurrency(q.collectedCents)}</div>
+              <div className="mt-1 text-xs text-slate-400">
+                Collected:
+                {formatCurrency(q.collectedCents)}
+              </div>
             </div>
           ))}
         </div>

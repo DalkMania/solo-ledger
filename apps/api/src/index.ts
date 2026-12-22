@@ -4,19 +4,20 @@ import type { DocumentGenerator } from "./services/pdf-pipeline.js";
 
 import { buildApp } from "./app.js";
 import { createDb } from "./db/index.js";
+import env from "./env";
 import { GoogleDocsGenerator } from "./services/google-docs-generator.js";
 import { LocalPdfStorage } from "./services/local-pdf-storage.js";
 
-const port = Number(process.env.PORT ?? 8787);
-const db = createDb(process.env.DATABASE_URL ?? "file:local.db", process.env.DATABASE_AUTH_TOKEN);
+const port = Number(env.PORT ?? 8787);
+const db = createDb(env.DATABASE_URL ?? "file:local.db", env.DATABASE_AUTH_TOKEN);
 
-const pdfStorage = new LocalPdfStorage(process.env.INVOICES_OUTPUT_DIR ?? "./generated-invoices");
+const pdfStorage = new LocalPdfStorage(env.INVOICES_OUTPUT_DIR ?? "./generated-invoices");
 
 const documentGenerator: DocumentGenerator
-  = process.env.GOOGLE_TEMPLATE_DOC_ID && process.env.GOOGLE_SERVICE_ACCOUNT_KEY_PATH
+  = env.GOOGLE_TEMPLATE_DOC_ID && env.GOOGLE_SERVICE_ACCOUNT_KEY_PATH
     ? new GoogleDocsGenerator({
-        templateDocId: process.env.GOOGLE_TEMPLATE_DOC_ID,
-        serviceAccountKeyPath: process.env.GOOGLE_SERVICE_ACCOUNT_KEY_PATH,
+        templateDocId: env.GOOGLE_TEMPLATE_DOC_ID,
+        serviceAccountKeyPath: env.GOOGLE_SERVICE_ACCOUNT_KEY_PATH,
       })
     : {
         async generateInvoicePdf() {

@@ -1,6 +1,7 @@
 import type { docs_v1 } from "googleapis";
 
 import { google } from "googleapis";
+import { Buffer } from "node:buffer";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
