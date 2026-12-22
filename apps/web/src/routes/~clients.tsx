@@ -11,6 +11,10 @@ export const Route = createFileRoute("/clients")({
 function ClientsPage() {
   const queryClient = useQueryClient();
   const [name, setName] = useState("");
+  const [addressLine1, setAddressLine1] = useState("");
+  const [city, setCity] = useState("");
+  const [state, setState] = useState("");
+  const [postalCode, setPostalCode] = useState("");
   const [email, setEmail] = useState("");
   const [company, setCompany] = useState("");
   const [rateDollars, setRateDollars] = useState("150");
@@ -32,6 +36,10 @@ function ClientsPage() {
           name,
           email,
           company: company.trim() || null,
+          addressLine1: addressLine1.trim() || null,
+          city: city.trim() || null,
+          state: state.trim() || null,
+          postalCode: postalCode.trim() || null,
           defaultRateCents: Math.round(Number(rateDollars || 0) * 100),
           paymentTermsDays: Number(paymentTermsDays || 30),
         },
@@ -43,6 +51,10 @@ function ClientsPage() {
       setName("");
       setEmail("");
       setCompany("");
+      setAddressLine1("");
+      setCity("");
+      setState("");
+      setPostalCode("");
       void queryClient.invalidateQueries({ queryKey: ["clients"] });
     },
   });
@@ -79,6 +91,31 @@ function ClientsPage() {
           onChange={(e) => setCompany(e.target.value)}
           className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
         />
+        <input
+          placeholder="Street Address (optional)"
+          value={addressLine1}
+          onChange={(e) => setAddressLine1(e.target.value)}
+          className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm sm:col-span-2"
+        />
+        <input
+          placeholder="City"
+          value={city}
+          onChange={(e) => setCity(e.target.value)}
+          className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
+        />
+        <input
+          placeholder="State"
+          value={state}
+          onChange={(e) => setState(e.target.value)}
+          className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
+        />
+        <input
+          placeholder="ZIP Code"
+          value={postalCode}
+          onChange={(e) => setPostalCode(e.target.value)}
+          className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
+        />
+
         <input
           type="number"
           min="0"

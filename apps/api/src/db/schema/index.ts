@@ -13,6 +13,10 @@ export const clients = sqliteTable("clients", {
   name: text("name").notNull(),
   email: text("email").notNull(),
   company: text("company"),
+  addressLine1: text("address_line_1"),
+  city: text("city"),
+  state: text("state"),
+  postalCode: text("postal_code"),
   defaultRateCents: integer("default_rate_cents").notNull().default(0),
   paymentTermsDays: integer("payment_terms_days").notNull().default(30),
   createdAt: text("created_at")

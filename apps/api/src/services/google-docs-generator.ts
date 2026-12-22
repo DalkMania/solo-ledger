@@ -1,12 +1,17 @@
-import { Readable } from "node:stream";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { google } from "googleapis";
 import type { DocumentGenerator, GeneratedDocumentResult, InvoiceDocumentPayload } from "./pdf-pipeline.js";
 
 export interface GoogleDocsConfig {
   templateDocId: string;
-  outputDriveFolderId: string;
   serviceAccountKeyPath: string;
-  savePdfToDrive?: boolean;
+}
+
+interface ServiceAccountKeyFile {
+  type: string;
+  client_email: string;
+  private_key: string;
 }
 
 export class GoogleDocsGenerator implements DocumentGenerator {
@@ -15,9 +20,17 @@ export class GoogleDocsGenerator implements DocumentGenerator {
   private readonly docs;
 
   constructor(private readonly config: GoogleDocsConfig) {
-    this.auth = new google.auth.GoogleAuth({
-      keyFile: config.serviceAccountKeyPath,
-      scopes: ["https://googleapis.com", "https://googleapis.com"],
+    const keyPath = resolve(config.serviceAccountKeyPath);
+    const rawKey = JSON.parse(readFileSync(keyPath, "utf8")) as ServiceAccountKeyFile;
+
+    if (rawKey.type !== "service_account" || !rawKey.client_email || !rawKey.private_key) {
+      throw new Error(`Invalid Google service account key file at ${keyPath}`);
+    }
+
+    this.auth = new google.auth.JWT({
+      email: rawKey.client_email,
+      key: rawKey.private_key,
+      scopes: ["https://www.googleapis.com/auth/drive", "https://www.googleapis.com/auth/documents"],
     });
 
     this.drive = google.drive({ version: "v3", auth: this.auth });
@@ -25,49 +38,45 @@ export class GoogleDocsGenerator implements DocumentGenerator {
   }
 
   async generateInvoicePdf(payload: InvoiceDocumentPayload): Promise<GeneratedDocumentResult> {
-    // 1. Clone the Google Docs template into the target Drive folder
-    const copyRes = await this.drive.files.copy({
-      fileId: this.config.templateDocId,
-      requestBody: {
-        name: `${payload.invoiceNumber} - ${payload.clientName}`,
-        parents: [this.config.outputDriveFolderId],
-      },
-    });
+    await this.auth.authorize();
 
-    const googleDocId = copyRes.data.id;
-    if (!googleDocId) {
-      throw new Error("Google Drive failed to return a file ID for copied template");
-    }
-
+    const docId = this.config.templateDocId;
     const MAX_TEMPLATE_ROWS = 5;
-    const itemReplacements: Record<string, string> = {};
 
+    // Use a single space for empty optional fields so inverse replacement remains unique
+    const itemReplacements: Record<string, string> = {};
     for (let i = 0; i < MAX_TEMPLATE_ROWS; i++) {
       const rowNum = i + 1;
       const item = payload.lineItems[i];
-      itemReplacements[`{{ITEM_${rowNum}_TITLE}}`] = item?.title ?? "";
-      itemReplacements[`{{ITEM_${rowNum}_QTY}}`] = item?.quantity ?? "";
-      itemReplacements[`{{ITEM_${rowNum}_PRICE}}`] = item?.unitPriceFormatted ?? "";
-      itemReplacements[`{{ITEM_${rowNum}_AMOUNT}}`] = item?.amountFormatted ?? "";
+      itemReplacements[`{{ITEM_${rowNum}_TITLE}}`] = item?.title || " ";
+      itemReplacements[`{{ITEM_${rowNum}_QTY}}`] = item?.quantity || " ";
+      itemReplacements[`{{ITEM_${rowNum}_PRICE}}`] = item?.unitPriceFormatted || " ";
+      itemReplacements[`{{ITEM_${rowNum}_AMOUNT}}`] = item?.amountFormatted || " ";
     }
 
-    // 2. Replace template placeholders
     const replacements: Record<string, string> = {
       "{{INVOICE_NUMBER}}": payload.invoiceNumber,
       "{{ISSUE_DATE}}": payload.issueDate,
       "{{DUE_DATE}}": payload.dueDate,
       "{{CLIENT_NAME}}": payload.clientName,
-      "{{CLIENT_COMPANY}}": payload.clientCompany ?? "",
+      "{{CLIENT_COMPANY}}": payload.clientCompany || " ",
       "{{CLIENT_EMAIL}}": payload.clientEmail,
+      "{{CLIENT_ADDRESS}}": payload.clientAddressLine1 || " ",
+      "{{CLIENT_CITY}}": payload.clientCity || " ",
+      "{{CLIENT_STATE}}": payload.clientState || " ",
+      "{{CLIENT_ZIP}}": payload.clientZip || " ",
       "{{SUBTOTAL}}": payload.subtotalFormatted,
-      "{{NOTES}}": payload.notes,
+      "{{TOTAL}}": payload.totalFormatted,
       ...itemReplacements,
     };
 
+    const entries = Object.entries(replacements);
+
+    // 1. Populate the Google Doc in place
     await this.docs.documents.batchUpdate({
-      documentId: googleDocId,
+      documentId: docId,
       requestBody: {
-        requests: Object.entries(replacements).map(([placeholder, value]) => ({
+        requests: entries.map(([placeholder, value]) => ({
           replaceAllText: {
             containsText: { text: placeholder, matchCase: true },
             replaceText: value,
@@ -76,29 +85,28 @@ export class GoogleDocsGenerator implements DocumentGenerator {
       },
     });
 
-    // 3. Export populated Google Doc as PDF
-    const exportRes = await this.drive.files.export(
-      { fileId: googleDocId, mimeType: "application/pdf" },
-      { responseType: "arraybuffer" },
-    );
+    try {
+      // 2. Export the populated Google Doc as a PDF buffer
+      const exportRes = await this.drive.files.export(
+        { fileId: docId, mimeType: "application/pdf" },
+        { responseType: "arraybuffer" },
+      );
 
-    const pdfBuffer = Buffer.from(exportRes.data as ArrayBuffer);
-
-    // 4. Optional: Also store the exported PDF inside your Google Drive folder
-    if (this.config.savePdfToDrive ?? true) {
-      await this.drive.files.create({
+      const pdfBuffer = Buffer.from(exportRes.data as ArrayBuffer);
+      return { googleDocId: docId, pdfBuffer };
+    } finally {
+      // 3. Always restore the {{PLACEHOLDERS}} back into the template Doc
+      await this.docs.documents.batchUpdate({
+        documentId: docId,
         requestBody: {
-          name: `${payload.invoiceNumber}.pdf`,
-          parents: [this.config.outputDriveFolderId],
-          mimeType: "application/pdf",
-        },
-        media: {
-          mimeType: "application/pdf",
-          body: Readable.from(pdfBuffer),
+          requests: entries.map(([placeholder, value]) => ({
+            replaceAllText: {
+              containsText: { text: value, matchCase: true },
+              replaceText: placeholder,
+            },
+          })),
         },
       });
     }
-
-    return { googleDocId, pdfBuffer };
   }
 }

@@ -11,14 +11,10 @@ const db = createDb(process.env.DATABASE_URL ?? "file:local.db", process.env.DAT
 const pdfStorage = new LocalPdfStorage(process.env.INVOICES_OUTPUT_DIR ?? "./generated-invoices");
 
 const documentGenerator: DocumentGenerator =
-  process.env.GOOGLE_TEMPLATE_DOC_ID &&
-  process.env.GOOGLE_DRIVE_FOLDER_ID &&
-  process.env.GOOGLE_SERVICE_ACCOUNT_KEY_PATH
+  process.env.GOOGLE_TEMPLATE_DOC_ID && process.env.GOOGLE_SERVICE_ACCOUNT_KEY_PATH
     ? new GoogleDocsGenerator({
         templateDocId: process.env.GOOGLE_TEMPLATE_DOC_ID,
-        outputDriveFolderId: process.env.GOOGLE_DRIVE_FOLDER_ID,
         serviceAccountKeyPath: process.env.GOOGLE_SERVICE_ACCOUNT_KEY_PATH,
-        savePdfToDrive: false,
       })
     : {
         async generateInvoicePdf() {

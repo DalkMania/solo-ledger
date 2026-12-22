@@ -12,9 +12,13 @@ export interface InvoiceDocumentPayload {
   clientName: string;
   clientCompany: string | null;
   clientEmail: string;
+  clientAddressLine1: string | null;
+  clientCity: string | null;
+  clientState: string | null;
+  clientZip: string | null;
   lineItems: InvoiceLineItemDocumentPayload[];
   subtotalFormatted: string;
-  notes: string;
+  totalFormatted: string;
 }
 
 export interface GeneratedDocumentResult {

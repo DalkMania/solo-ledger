@@ -188,6 +188,10 @@ export const generatePdf: RouteHandler<GeneratePdfRoute, AppBindings> = async (c
     clientName: invoice.client.name,
     clientCompany: invoice.client.company,
     clientEmail: invoice.client.email,
+    clientAddressLine1: invoice.client.addressLine1,
+    clientCity: invoice.client.city,
+    clientState: invoice.client.state,
+    clientZip: invoice.client.postalCode,
     lineItems: invoice.lineItems.map((item) => ({
       title: item.description,
       quantity: String(item.quantity),
@@ -195,7 +199,7 @@ export const generatePdf: RouteHandler<GeneratePdfRoute, AppBindings> = async (c
       amountFormatted: formatUsd(item.lineTotalCents),
     })),
     subtotalFormatted: formatUsd(invoice.subtotalCents),
-    notes: invoice.notes ?? "",
+    totalFormatted: formatUsd(invoice.subtotalCents),
   });
 
   const localPdfPath = await pdfStorage.savePdf(`${invoice.invoiceNumber}.pdf`, pdfBuffer);
