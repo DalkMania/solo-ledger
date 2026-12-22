@@ -14,9 +14,10 @@ const router = createRouter({
 });
 
 declare module "@tanstack/react-router" {
-  type Register = {
+  // eslint-disable-next-line ts/consistent-type-definitions
+  interface Register {
     router: typeof router;
-  };
+  }
 }
 
 createRoot(document.getElementById("root")!).render(
