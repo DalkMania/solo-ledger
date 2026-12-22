@@ -1,14 +1,19 @@
+import type { RouteHandler } from "@hono/zod-openapi";
+
 import { eq } from "drizzle-orm";
 import * as HttpStatusCodes from "stoker/http-status-codes";
-import type { RouteHandler } from "@hono/zod-openapi";
+
 import type { AppBindings } from "../../lib/create-app.js";
-import { clients } from "../../db/schema";
 import type { CreateRoute, GetOneRoute, ListRoute, PatchRoute } from "./clients.routes.js";
+
+import { clients } from "../../db/schema";
 
 export const list: RouteHandler<ListRoute, AppBindings> = async (c) => {
   const db = c.get("db");
   const allClients = await db.query.clients.findMany({
-    orderBy: (fields, { asc }) => [asc(fields.name)],
+    orderBy: (fields, { asc }) => [
+      asc(fields.name),
+    ],
   });
   return c.json(allClients, HttpStatusCodes.OK);
 };

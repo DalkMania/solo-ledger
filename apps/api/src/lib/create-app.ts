@@ -1,20 +1,21 @@
 import { OpenAPIHono } from "@hono/zod-openapi";
 import { notFound, onError, serveEmojiFavicon } from "stoker/middlewares";
 import { defaultHook } from "stoker/openapi";
+
 import type { Database } from "../db/index.js";
 import type { DocumentGenerator, PdfStorage } from "../services/pdf-pipeline.js";
 
-export interface AppServices {
+export type AppServices = {
   documentGenerator: DocumentGenerator;
   pdfStorage: PdfStorage;
-}
+};
 
-export interface AppBindings {
+export type AppBindings = {
   Variables: {
     db: Database;
     services: AppServices;
   };
-}
+};
 
 export function createRouter() {
   return new OpenAPIHono<AppBindings>({

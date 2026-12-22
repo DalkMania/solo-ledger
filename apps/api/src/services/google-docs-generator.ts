@@ -1,27 +1,30 @@
+import type { docs_v1 } from "googleapis";
+
+import { google } from "googleapis";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { google, type docs_v1 } from "googleapis";
+
 import type { DocumentGenerator, GeneratedDocumentResult, InvoiceDocumentPayload } from "./pdf-pipeline.js";
 
-export interface GoogleDocsConfig {
+export type GoogleDocsConfig = {
   templateDocId: string;
   serviceAccountKeyPath: string;
-}
+};
 
-interface ServiceAccountKeyFile {
+type ServiceAccountKeyFile = {
   type: string;
   client_email: string;
   private_key: string;
-}
+};
 
-interface ParagraphSnapshot {
+type ParagraphSnapshot = {
   segmentId: string | null;
   tableIndex: number | null;
   rowIndex: number | null;
   cellIndex: number | null;
   paragraphIndex: number;
   originalText: string;
-}
+};
 
 export class GoogleDocsGenerator implements DocumentGenerator {
   private readonly auth;
@@ -105,7 +108,8 @@ export class GoogleDocsGenerator implements DocumentGenerator {
 
       const pdfBuffer = Buffer.from(exportRes.data as ArrayBuffer);
       return { googleDocId: docId, pdfBuffer };
-    } finally {
+    }
+    finally {
       // 1. Restore body/table cells via structural coordinates
       await this.restorePlaceholderSnapshots(docId, snapshots);
 
@@ -156,7 +160,7 @@ export class GoogleDocsGenerator implements DocumentGenerator {
   ): void {
     content.forEach((el, topIdx) => {
       if (el.paragraph) {
-        const text = (el.paragraph.elements ?? []).map((e) => e.textRun?.content ?? "").join("");
+        const text = (el.paragraph.elements ?? []).map(e => e.textRun?.content ?? "").join("");
         if (text.includes("{{")) {
           snapshots.push({
             segmentId,
@@ -167,12 +171,13 @@ export class GoogleDocsGenerator implements DocumentGenerator {
             originalText: text.replace(/\n$/, ""),
           });
         }
-      } else if (el.table) {
+      }
+      else if (el.table) {
         el.table.tableRows?.forEach((row, rIdx) => {
           row.tableCells?.forEach((cell, cIdx) => {
             cell.content?.forEach((cellEl, pIdx) => {
               if (cellEl.paragraph) {
-                const text = (cellEl.paragraph.elements ?? []).map((e) => e.textRun?.content ?? "").join("");
+                const text = (cellEl.paragraph.elements ?? []).map(e => e.textRun?.content ?? "").join("");
                 if (text.includes("{{")) {
                   snapshots.push({
                     segmentId,
@@ -192,7 +197,8 @@ export class GoogleDocsGenerator implements DocumentGenerator {
   }
 
   private async restorePlaceholderSnapshots(docId: string, snapshots: ParagraphSnapshot[]): Promise<void> {
-    if (snapshots.length === 0) return;
+    if (snapshots.length === 0)
+      return;
 
     const currentDoc = await this.docs.documents.get({ documentId: docId });
 
@@ -211,25 +217,28 @@ export class GoogleDocsGenerator implements DocumentGenerator {
       const segmentRequests: Array<{ index: number; req: docs_v1.Schema$Request }> = [];
 
       for (const snap of segmentSnapshots) {
-        const containerContent =
-          snap.segmentId === null
+        const containerContent
+          = snap.segmentId === null
             ? (currentDoc.data.body?.content ?? [])
-            : (currentDoc.data.headers?.[snap.segmentId]?.content ??
-              currentDoc.data.footers?.[snap.segmentId]?.content ??
-              []);
+            : (currentDoc.data.headers?.[snap.segmentId]?.content
+              ?? currentDoc.data.footers?.[snap.segmentId]?.content
+              ?? []);
 
-        const para =
-          snap.tableIndex === null
+        const para
+          = snap.tableIndex === null
             ? containerContent[snap.paragraphIndex]?.paragraph
             : containerContent[snap.tableIndex]?.table?.tableRows?.[snap.rowIndex!]?.tableCells?.[snap.cellIndex!]
-                ?.content?.[snap.paragraphIndex]?.paragraph;
+              ?.content?.[snap.paragraphIndex]
+              ?.paragraph;
 
         const elements = para?.elements ?? [];
         const startIndex = elements[0]?.startIndex;
         const endIndex = elements[elements.length - 1]?.endIndex;
 
         if (startIndex !== undefined && startIndex !== null && endIndex !== undefined && endIndex !== null) {
-          const segmentProp = snap.segmentId ? { segmentId: snap.segmentId } : {};
+          const segmentProp = snap.segmentId
+            ? { segmentId: snap.segmentId }
+            : {};
 
           // 1. Insert original placeholder at startIndex, then 2. delete old text after it
           if (snap.originalText.length > 0) {
@@ -263,7 +272,7 @@ export class GoogleDocsGenerator implements DocumentGenerator {
 
       // Sort strictly descending within this segment
       segmentRequests.sort((a, b) => b.index - a.index);
-      allRequests.push(...segmentRequests.map((item) => item.req));
+      allRequests.push(...segmentRequests.map(item => item.req));
     }
 
     if (allRequests.length > 0) {

@@ -2,6 +2,7 @@ import { createRoute, z } from "@hono/zod-openapi";
 import * as HttpStatusCodes from "stoker/http-status-codes";
 import { jsonContent, jsonContentRequired } from "stoker/openapi/helpers";
 import { createErrorSchema, IdUUIDParamsSchema } from "stoker/openapi/schemas";
+
 import { insertClientSchema, patchClientSchema, selectClientSchema } from "../../db/schema";
 
 const tags = ["Clients"];
@@ -37,7 +38,9 @@ export const getOne = createRoute({
   },
   responses: {
     [HttpStatusCodes.OK]: jsonContent(selectClientSchema, "Requested client"),
-    [HttpStatusCodes.NOT_FOUND]: jsonContent(z.object({ message: z.string() }), "Client not found"),
+    [HttpStatusCodes.NOT_FOUND]: jsonContent(z.object({
+      message: z.string(),
+    }), "Client not found"),
     [HttpStatusCodes.UNPROCESSABLE_ENTITY]: jsonContent(
       createErrorSchema(IdUUIDParamsSchema),
       "Invalid UUID parameter",
@@ -55,7 +58,9 @@ export const patch = createRoute({
   },
   responses: {
     [HttpStatusCodes.OK]: jsonContent(selectClientSchema, "Updated client"),
-    [HttpStatusCodes.NOT_FOUND]: jsonContent(z.object({ message: z.string() }), "Client not found"),
+    [HttpStatusCodes.NOT_FOUND]: jsonContent(z.object({
+      message: z.string(),
+    }), "Client not found"),
     [HttpStatusCodes.UNPROCESSABLE_ENTITY]: jsonContent(
       createErrorSchema(patchClientSchema).or(createErrorSchema(IdUUIDParamsSchema)),
       "Validation error(s)",

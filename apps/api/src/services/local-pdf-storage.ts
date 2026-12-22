@@ -1,5 +1,6 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
+
 import type { PdfStorage } from "./pdf-pipeline.js";
 
 export class LocalPdfStorage implements PdfStorage {
@@ -9,7 +10,7 @@ export class LocalPdfStorage implements PdfStorage {
     const resolvedDir = resolve(this.outputDir);
     await mkdir(resolvedDir, { recursive: true });
 
-    const safeFilename = filename.replace(/[^a-zA-Z0-9._-]/g, "_");
+    const safeFilename = filename.replace(/[^\w.-]/g, "_");
     const fullPath = join(resolvedDir, safeFilename);
     await writeFile(fullPath, pdfBuffer);
 

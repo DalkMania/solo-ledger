@@ -1,15 +1,15 @@
 {
   "name": "@solo-ledger/eslint-config",
+  "type": "module",
   "version": "1.0.0",
   "description": "",
+  "author": "",
+  "license": "ISC",
+  "keywords": [],
   "exports": {
     ".": "./eslint.config.js",
     "./create-config": "./create-config.js"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
-  "type": "module",
   "devDependencies": {
     "@antfu/eslint-config": "^10.0.0",
     "eslint": "^10.17.0",

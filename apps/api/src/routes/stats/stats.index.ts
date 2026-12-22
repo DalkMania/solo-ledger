@@ -1,7 +1,10 @@
+import type { IrsQuarter } from "@solo-ledger/shared";
+
 import { createRoute, z } from "@hono/zod-openapi";
+import { getIrsEstimatedTaxQuarter } from "@solo-ledger/shared";
 import * as HttpStatusCodes from "stoker/http-status-codes";
 import { jsonContent } from "stoker/openapi/helpers";
-import { getIrsEstimatedTaxQuarter, type IrsQuarter } from "@solo-ledger/shared";
+
 import { createRouter } from "../../lib/create-app.js";
 
 const statsQuerySchema = z.object({
@@ -101,7 +104,8 @@ const router = createRouter().openapi(getStatsRoute, async (c) => {
         outstandingCents += inv.subtotalCents;
       }
       const m = monthlyMap[issueMonthIdx];
-      if (m) m.billedCents += inv.subtotalCents;
+      if (m)
+        m.billedCents += inv.subtotalCents;
 
       const existingClient = clientMap.get(inv.clientId) ?? {
         clientId: inv.clientId,
@@ -152,7 +156,7 @@ const router = createRouter().openapi(getStatsRoute, async (c) => {
         taxReserveCents,
         safeToSpendCents: totalCollectedCents - taxReserveCents,
       },
-      irsQuarters: (["Q1", "Q2", "Q3", "Q4"] as const).map((quarter) => ({
+      irsQuarters: (["Q1", "Q2", "Q3", "Q4"] as const).map(quarter => ({
         quarter,
         ...quarterMap[quarter],
       })),

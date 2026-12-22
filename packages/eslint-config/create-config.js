@@ -23,14 +23,16 @@ export default function createConfig(options, ...userConfigs) {
         "perfectionist/sort-imports": [
           "error",
           {
-            tsconfigRootDir: ".",
+            tsconfig: {
+              rootDir: ".",
+            },
           },
         ],
         "unicorn/filename-case": [
           "error",
           {
             case: "kebabCase",
-            ignore: ["README.md"],
+            ignore: ["src/db/migrations/**", "generated-invoices/**", "public/**", "README.md"],
           },
         ],
       },

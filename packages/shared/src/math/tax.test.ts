@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
+
 import {
+  addDaysToIsoDate,
   calculateLineTotalCents,
   calculateSubtotalCents,
   calculateTaxReserveCents,
   getIrsEstimatedTaxQuarter,
-  addDaysToIsoDate,
 } from "./tax.js";
 
 describe("1099 currency & tax math", () => {

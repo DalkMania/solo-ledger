@@ -373,6 +373,9 @@ importers:
         specifier: ^5.0.4
         version: 5.0.4
     devDependencies:
+      eslint:
+        specifier: ^10.17.0
+        version: 10.17.0(jiti@2.7.0)
       typescript:
         specifier: ^7.1.2
         version: 7.1.2
@@ -394,6 +397,9 @@ importers:
       '@solo-ledger/eslint-config':
         specifier: workspace:*
         version: link:../eslint-config
+      eslint:
+        specifier: ^10.17.0
+        version: 10.17.0(jiti@2.7.0)
       typescript:
         specifier: ^7.1.2
         version: 7.1.2

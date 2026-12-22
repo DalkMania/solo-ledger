@@ -1,14 +1,15 @@
-import { fileURLToPath } from "node:url";
 import { migrate } from "drizzle-orm/libsql/migrator";
 import { testClient } from "hono/testing";
+import { fileURLToPath } from "node:url";
 import { beforeEach, describe, expect, it } from "vitest";
+
 import { buildApp } from "../../app.js";
 import { createDb } from "../../db/index.js";
 import { createFakeServices } from "../../test/fakes.js";
 
 const migrationsFolder = fileURLToPath(new URL("../../db/migrations", import.meta.url));
 
-describe("Invoices & 1099 Stats API", () => {
+describe("invoices & 1099 Stats API", () => {
   let db: ReturnType<typeof createDb>;
   let services: ReturnType<typeof createFakeServices>;
   let client: ReturnType<typeof testClient<ReturnType<typeof buildApp>>>;
@@ -30,7 +31,8 @@ describe("Invoices & 1099 Stats API", () => {
         paymentTermsDays: 30,
       },
     });
-    if (clientRes.status !== 201) throw new Error("Expected 201");
+    if (clientRes.status !== 201)
+      throw new Error("Expected 201");
     const createdClient = await clientRes.json();
 
     const invRes = await client.api.invoices.$post({
@@ -41,18 +43,23 @@ describe("Invoices & 1099 Stats API", () => {
         issueDate: "2026-03-15",
         dueDate: "2026-04-14",
         taxRateBps: 3000,
-        lineItems: [{ description: "Backend API Sprint", quantity: 10, unitPriceCents: 15000 }],
+        lineItems: [
+          { description: "Backend API Sprint", quantity: 10, unitPriceCents: 15000 },
+        ],
       },
     });
     expect(invRes.status).toBe(201);
-    if (invRes.status !== 201) throw new Error("Expected 201");
+    if (invRes.status !== 201)
+      throw new Error("Expected 201");
     const invoice = await invRes.json();
 
     expect(invoice.subtotalCents).toBe(150000);
     expect(invoice.taxReserveCents).toBe(45000);
 
     // Before payment: billed = $1,500, collected = $0
-    const statsBeforeRes = await client.api.stats.$get({ query: { year: "2026" } });
+    const statsBeforeRes = await client.api.stats.$get({
+      query: { year: "2026" },
+    });
     const statsBefore = await statsBeforeRes.json();
     expect(statsBefore.summary.totalBilledCents).toBe(150000);
     expect(statsBefore.summary.totalCollectedCents).toBe(0);
@@ -64,12 +71,14 @@ describe("Invoices & 1099 Stats API", () => {
     });
     expect(payRes.status).toBe(200);
 
-    const statsAfterRes = await client.api.stats.$get({ query: { year: "2026" } });
+    const statsAfterRes = await client.api.stats.$get({
+      query: { year: "2026" },
+    });
     const statsAfter = await statsAfterRes.json();
     expect(statsAfter.summary.totalCollectedCents).toBe(150000);
     expect(statsAfter.summary.taxReserveCents).toBe(45000);
     expect(statsAfter.summary.safeToSpendCents).toBe(105000);
-    expect(statsAfter.irsQuarters.find((q) => q.quarter === "Q2")?.taxReserveCents).toBe(45000);
+    expect(statsAfter.irsQuarters.find(q => q.quarter === "Q2")?.taxReserveCents).toBe(45000);
   });
 
   it("generates a Google Doc + local PDF with structured line items", async () => {
@@ -82,7 +91,8 @@ describe("Invoices & 1099 Stats API", () => {
         paymentTermsDays: 15,
       },
     });
-    if (clientRes.status !== 201) throw new Error("Expected 201");
+    if (clientRes.status !== 201)
+      throw new Error("Expected 201");
     const createdClient = await clientRes.json();
 
     const invRes = await client.api.invoices.$post({
@@ -94,10 +104,13 @@ describe("Invoices & 1099 Stats API", () => {
         dueDate: "2026-05-16",
         taxRateBps: 3000,
         notes: "Thank you for your business",
-        lineItems: [{ description: "System Architecture", quantity: 5, unitPriceCents: 20000 }],
+        lineItems: [
+          { description: "System Architecture", quantity: 5, unitPriceCents: 20000 },
+        ],
       },
     });
-    if (invRes.status !== 201) throw new Error("Expected 201");
+    if (invRes.status !== 201)
+      throw new Error("Expected 201");
     const invoice = await invRes.json();
 
     const pdfRes = await client.api.invoices[":id"]["generate-pdf"].$post({
@@ -105,7 +118,8 @@ describe("Invoices & 1099 Stats API", () => {
     });
 
     expect(pdfRes.status).toBe(200);
-    if (pdfRes.status !== 200) throw new Error("Expected 200");
+    if (pdfRes.status !== 200)
+      throw new Error("Expected 200");
     const updatedInvoice = await pdfRes.json();
 
     expect(updatedInvoice.googleDocId).toBe("fake-doc-INV-2026-002");

@@ -1,12 +1,16 @@
 {
   "name": "@solo-ledger/api",
+  "type": "module",
   "version": "1.0.0",
   "description": "",
-  "main": "index.js",
+  "author": "",
+  "license": "ISC",
+  "keywords": [],
   "exports": {
     "./app": "./src/app.ts",
     "./db/schema": "./src/db/schema.ts"
   },
+  "main": "index.js",
   "scripts": {
     "dev": "tsx watch --env-file=.env src/index.ts",
     "build": "tsc && tsc-alias",
@@ -17,10 +21,6 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint ."
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
-  "type": "module",
   "dependencies": {
     "@hono/node-server": "^2.1.13",
     "@hono/zod-openapi": "^1.6.5",

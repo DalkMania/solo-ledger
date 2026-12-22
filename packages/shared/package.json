@@ -1,8 +1,8 @@
 {
   "name": "@solo-ledger/shared",
+  "type": "module",
   "version": "0.1.0",
   "private": true,
-  "type": "module",
   "exports": {
     ".": "./src/index.ts"
   },
@@ -13,6 +13,7 @@
   },
   "devDependencies": {
     "@solo-ledger/eslint-config": "workspace:*",
+    "eslint": "^10.17.0",
     "typescript": "^7.1.2",
     "vitest": "^5.1.2"
   }

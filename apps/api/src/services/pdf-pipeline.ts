@@ -1,11 +1,11 @@
-export interface InvoiceLineItemDocumentPayload {
+export type InvoiceLineItemDocumentPayload = {
   title: string;
   quantity: string;
   unitPriceFormatted: string;
   amountFormatted: string;
-}
+};
 
-export interface InvoiceDocumentPayload {
+export type InvoiceDocumentPayload = {
   invoiceNumber: string;
   issueDate: string;
   dueDate: string;
@@ -19,17 +19,17 @@ export interface InvoiceDocumentPayload {
   lineItems: InvoiceLineItemDocumentPayload[];
   subtotalFormatted: string;
   totalFormatted: string;
-}
+};
 
-export interface GeneratedDocumentResult {
+export type GeneratedDocumentResult = {
   googleDocId: string;
   pdfBuffer: Buffer;
-}
+};
 
-export interface DocumentGenerator {
-  generateInvoicePdf(payload: InvoiceDocumentPayload): Promise<GeneratedDocumentResult>;
-}
+export type DocumentGenerator = {
+  generateInvoicePdf: (payload: InvoiceDocumentPayload) => Promise<GeneratedDocumentResult>;
+};
 
-export interface PdfStorage {
-  savePdf(filename: string, pdfBuffer: Buffer): Promise<string>;
-}
+export type PdfStorage = {
+  savePdf: (filename: string, pdfBuffer: Buffer) => Promise<string>;
+};

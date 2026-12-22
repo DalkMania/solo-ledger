@@ -1,10 +1,10 @@
+import { eq } from "drizzle-orm";
+import { readFile } from "node:fs/promises";
+
+import { invoices } from "../../db/schema";
 import { createRouter } from "../../lib/create-app.js";
 import * as handlers from "./invoices.handlers.js";
 import * as routes from "./invoices.routes.js";
-
-import { readFile } from "node:fs/promises";
-import { eq } from "drizzle-orm";
-import { invoices } from "../../db/schema";
 
 const router = createRouter()
   .openapi(routes.list, handlers.list)

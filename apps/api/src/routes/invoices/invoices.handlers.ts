@@ -1,16 +1,19 @@
+import type { RouteHandler } from "@hono/zod-openapi";
+
+import { calculateLineTotalCents, calculateSubtotalCents, calculateTaxReserveCents } from "@solo-ledger/shared";
 import { eq } from "drizzle-orm";
 import * as HttpStatusCodes from "stoker/http-status-codes";
-import { calculateLineTotalCents, calculateSubtotalCents, calculateTaxReserveCents } from "@solo-ledger/shared";
-import type { RouteHandler } from "@hono/zod-openapi";
+
 import type { AppBindings } from "../../lib/create-app.js";
-import { clients, invoiceLineItems, invoices } from "../../db/schema";
 import type {
   CreateInvoiceRoute,
+  GeneratePdfRoute,
   GetOneInvoiceRoute,
   ListInvoicesRoute,
   UpdateInvoiceStatusRoute,
-  GeneratePdfRoute,
 } from "./invoices.routes.js";
+
+import { clients, invoiceLineItems, invoices } from "../../db/schema";
 
 export const list: RouteHandler<ListInvoicesRoute, AppBindings> = async (c) => {
   const db = c.get("db");
@@ -18,10 +21,14 @@ export const list: RouteHandler<ListInvoicesRoute, AppBindings> = async (c) => {
     with: {
       client: true,
       lineItems: {
-        orderBy: (fields, { asc }) => [asc(fields.sortOrder)],
+        orderBy: (fields, { asc }) => [
+          asc(fields.sortOrder),
+        ],
       },
     },
-    orderBy: (fields, { desc }) => [desc(fields.issueDate)],
+    orderBy: (fields, { desc }) => [
+      desc(fields.issueDate),
+    ],
   });
 
   return c.json(rows, HttpStatusCodes.OK);
@@ -73,7 +80,7 @@ export const create: RouteHandler<CreateInvoiceRoute, AppBindings> = async (c) =
     }
 
     await tx.insert(invoiceLineItems).values(
-      computedItems.map((item) => ({
+      computedItems.map(item => ({
         ...item,
         invoiceId: insertedInvoice.id,
       })),
@@ -87,7 +94,9 @@ export const create: RouteHandler<CreateInvoiceRoute, AppBindings> = async (c) =
     with: {
       client: true,
       lineItems: {
-        orderBy: (fields, { asc }) => [asc(fields.sortOrder)],
+        orderBy: (fields, { asc }) => [
+          asc(fields.sortOrder),
+        ],
       },
     },
   });
@@ -108,7 +117,9 @@ export const getOne: RouteHandler<GetOneInvoiceRoute, AppBindings> = async (c) =
     with: {
       client: true,
       lineItems: {
-        orderBy: (fields, { asc }) => [asc(fields.sortOrder)],
+        orderBy: (fields, { asc }) => [
+          asc(fields.sortOrder),
+        ],
       },
     },
   });
@@ -126,7 +137,9 @@ export const updateStatus: RouteHandler<UpdateInvoiceStatusRoute, AppBindings> =
   const { status, paidDate } = c.req.valid("json");
 
   // Default paidDate to today (YYYY-MM-DD) when marking paid without an explicit date
-  const resolvedPaidDate = status === "paid" ? (paidDate ?? new Date().toISOString().slice(0, 10)) : null;
+  const resolvedPaidDate = status === "paid"
+    ? (paidDate ?? new Date().toISOString().slice(0, 10))
+    : null;
 
   const [updated] = await db
     .update(invoices)
@@ -143,7 +156,9 @@ export const updateStatus: RouteHandler<UpdateInvoiceStatusRoute, AppBindings> =
     with: {
       client: true,
       lineItems: {
-        orderBy: (fields, { asc }) => [asc(fields.sortOrder)],
+        orderBy: (fields, { asc }) => [
+          asc(fields.sortOrder),
+        ],
       },
     },
   });
@@ -166,7 +181,11 @@ export const generatePdf: RouteHandler<GeneratePdfRoute, AppBindings> = async (c
     where: eq(invoices.id, id),
     with: {
       client: true,
-      lineItems: { orderBy: (fields, { asc }) => [asc(fields.sortOrder)] },
+      lineItems: {
+        orderBy: (fields, { asc }) => [
+          asc(fields.sortOrder),
+        ],
+      },
     },
   });
 
@@ -176,7 +195,7 @@ export const generatePdf: RouteHandler<GeneratePdfRoute, AppBindings> = async (c
 
   const lineItemsFormatted = invoice.lineItems
     .map(
-      (item) =>
+      item =>
         `${item.description} (${item.quantity} × ${formatUsd(item.unitPriceCents)}) — ${formatUsd(item.lineTotalCents)}`,
     )
     .join("\n");
@@ -192,7 +211,7 @@ export const generatePdf: RouteHandler<GeneratePdfRoute, AppBindings> = async (c
     clientCity: invoice.client.city,
     clientState: invoice.client.state,
     clientZip: invoice.client.postalCode,
-    lineItems: invoice.lineItems.map((item) => ({
+    lineItems: invoice.lineItems.map(item => ({
       title: item.description,
       quantity: String(item.quantity),
       unitPriceFormatted: formatUsd(item.unitPriceCents),
@@ -210,11 +229,16 @@ export const generatePdf: RouteHandler<GeneratePdfRoute, AppBindings> = async (c
     where: eq(invoices.id, invoice.id),
     with: {
       client: true,
-      lineItems: { orderBy: (fields, { asc }) => [asc(fields.sortOrder)] },
+      lineItems: {
+        orderBy: (fields, { asc }) => [
+          asc(fields.sortOrder),
+        ],
+      },
     },
   });
 
-  if (!updated) throw new Error("Failed to reload invoice after PDF generation");
+  if (!updated)
+    throw new Error("Failed to reload invoice after PDF generation");
 
   return c.json(updated, HttpStatusCodes.OK);
 };

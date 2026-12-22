@@ -1,9 +1,9 @@
 export type IrsQuarter = "Q1" | "Q2" | "Q3" | "Q4";
 
-export interface LineItemInput {
+export type LineItemInput = {
   quantity: number;
   unitPriceCents: number;
-}
+};
 
 export function calculateLineTotalCents(item: LineItemInput): number {
   return Math.round(item.quantity * item.unitPriceCents);
@@ -32,9 +32,12 @@ export function getIrsEstimatedTaxQuarter(isoDate: string): {
     throw new Error(`Invalid ISO date: ${isoDate}`);
   }
 
-  if (month <= 3) return { taxYear, quarter: "Q1" };
-  if (month <= 5) return { taxYear, quarter: "Q2" };
-  if (month <= 8) return { taxYear, quarter: "Q3" };
+  if (month <= 3)
+    return { taxYear, quarter: "Q1" };
+  if (month <= 5)
+    return { taxYear, quarter: "Q2" };
+  if (month <= 8)
+    return { taxYear, quarter: "Q3" };
   return { taxYear, quarter: "Q4" };
 }
 

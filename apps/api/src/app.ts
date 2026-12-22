@@ -1,9 +1,12 @@
 import { Scalar } from "@scalar/hono-api-reference";
-import { createApp, type AppServices } from "./lib/create-app.js";
+
+import type { Database } from "./db/index.js";
+import type { AppServices } from "./lib/create-app.js";
+
+import { createApp } from "./lib/create-app.js";
 import clientsRouter from "./routes/clients/clients.index.js";
 import invoicesRouter from "./routes/invoices/invoices.index.js";
 import statsRouter from "./routes/stats/stats.index.js";
-import type { Database } from "./db/index.js";
 
 export function buildApp(db: Database, services: AppServices) {
   const app = createApp(db, services);
@@ -19,7 +22,7 @@ export function buildApp(db: Database, services: AppServices) {
     },
   };
 
-  app.get("/doc", (c) => c.json(routes.getOpenAPI31Document(openApiConfig)));
+  app.get("/doc", c => c.json(routes.getOpenAPI31Document(openApiConfig)));
 
   app.get(
     "/reference",
