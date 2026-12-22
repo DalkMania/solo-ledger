@@ -38,7 +38,7 @@ export class GoogleDocsGenerator implements DocumentGenerator {
     this.auth = new google.auth.JWT({
       email: rawKey.client_email,
       key: rawKey.private_key,
-      scopes: ["https://googleapis.com", "https://googleapis.com"],
+      scopes: ["https://www.googleapis.com/auth/drive", "https://www.googleapis.com/auth/documents"],
     });
 
     this.drive = google.drive({ version: "v3", auth: this.auth });
