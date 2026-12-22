@@ -106,8 +106,27 @@ export class GoogleDocsGenerator implements DocumentGenerator {
       const pdfBuffer = Buffer.from(exportRes.data as ArrayBuffer);
       return { googleDocId: docId, pdfBuffer };
     } finally {
-      // 5. Restore exact original paragraphs by structural coordinates (collision-free)
+      // 1. Restore body/table cells via structural coordinates
       await this.restorePlaceholderSnapshots(docId, snapshots);
+
+      // 2. Restore unique scalar fields (catches nested tables, headers, footers, & duplicate {{TOTAL}})
+      const scalarRestoreEntries = Object.entries(replacements).filter(
+        ([key, val]) => !key.startsWith("{{ITEM_") && val.trim().length > 0,
+      );
+
+      if (scalarRestoreEntries.length > 0) {
+        await this.docs.documents.batchUpdate({
+          documentId: docId,
+          requestBody: {
+            requests: scalarRestoreEntries.map(([placeholder, value]) => ({
+              replaceAllText: {
+                containsText: { text: value, matchCase: true },
+                replaceText: placeholder,
+              },
+            })),
+          },
+        });
+      }
     }
   }
 
@@ -176,58 +195,81 @@ export class GoogleDocsGenerator implements DocumentGenerator {
     if (snapshots.length === 0) return;
 
     const currentDoc = await this.docs.documents.get({ documentId: docId });
-    const restoreRequests: docs_v1.Schema$Request[] = [];
 
+    // Group snapshots by segmentId ('__BODY__' for main body, or headerId/footerId)
+    const bySegment = new Map<string, ParagraphSnapshot[]>();
     for (const snap of snapshots) {
-      const containerContent =
-        snap.segmentId === null
-          ? (currentDoc.data.body?.content ?? [])
-          : (currentDoc.data.headers?.[snap.segmentId]?.content ??
-            currentDoc.data.footers?.[snap.segmentId]?.content ??
-            []);
-
-      const para =
-        snap.tableIndex === null
-          ? containerContent[snap.paragraphIndex]?.paragraph
-          : containerContent[snap.tableIndex]?.table?.tableRows?.[snap.rowIndex!]?.tableCells?.[snap.cellIndex!]
-              ?.content?.[snap.paragraphIndex]?.paragraph;
-
-      const elements = para?.elements ?? [];
-      const startIndex = elements[0]?.startIndex;
-      const endIndex = elements[elements.length - 1]?.endIndex;
-
-      if (startIndex !== undefined && startIndex !== null && endIndex !== undefined && endIndex !== null) {
-        const segmentProp = snap.segmentId ? { segmentId: snap.segmentId } : {};
-
-        if (endIndex - 1 > startIndex) {
-          restoreRequests.push({
-            deleteContentRange: {
-              range: { startIndex, endIndex: endIndex - 1, ...segmentProp },
-            },
-          });
-        }
-
-        if (snap.originalText.length > 0) {
-          restoreRequests.push({
-            insertText: {
-              location: { index: startIndex, ...segmentProp },
-              text: snap.originalText,
-            },
-          });
-        }
-      }
+      const key = snap.segmentId ?? "__BODY__";
+      const list = bySegment.get(key) ?? [];
+      list.push(snap);
+      bySegment.set(key, list);
     }
 
-    restoreRequests.sort((a, b) => {
-      const idxA = a.deleteContentRange?.range?.startIndex ?? a.insertText?.location?.index ?? 0;
-      const idxB = b.deleteContentRange?.range?.startIndex ?? b.insertText?.location?.index ?? 0;
-      return idxB - idxA;
-    });
+    const allRequests: docs_v1.Schema$Request[] = [];
 
-    if (restoreRequests.length > 0) {
+    for (const [, segmentSnapshots] of bySegment) {
+      const segmentRequests: Array<{ index: number; req: docs_v1.Schema$Request }> = [];
+
+      for (const snap of segmentSnapshots) {
+        const containerContent =
+          snap.segmentId === null
+            ? (currentDoc.data.body?.content ?? [])
+            : (currentDoc.data.headers?.[snap.segmentId]?.content ??
+              currentDoc.data.footers?.[snap.segmentId]?.content ??
+              []);
+
+        const para =
+          snap.tableIndex === null
+            ? containerContent[snap.paragraphIndex]?.paragraph
+            : containerContent[snap.tableIndex]?.table?.tableRows?.[snap.rowIndex!]?.tableCells?.[snap.cellIndex!]
+                ?.content?.[snap.paragraphIndex]?.paragraph;
+
+        const elements = para?.elements ?? [];
+        const startIndex = elements[0]?.startIndex;
+        const endIndex = elements[elements.length - 1]?.endIndex;
+
+        if (startIndex !== undefined && startIndex !== null && endIndex !== undefined && endIndex !== null) {
+          const segmentProp = snap.segmentId ? { segmentId: snap.segmentId } : {};
+
+          // 1. Insert original placeholder at startIndex, then 2. delete old text after it
+          if (snap.originalText.length > 0) {
+            segmentRequests.push({
+              index: startIndex,
+              req: {
+                insertText: {
+                  location: { index: startIndex, ...segmentProp },
+                  text: snap.originalText,
+                },
+              },
+            });
+          }
+
+          if (endIndex - 1 > startIndex) {
+            segmentRequests.push({
+              index: startIndex,
+              req: {
+                deleteContentRange: {
+                  range: {
+                    startIndex: startIndex + snap.originalText.length,
+                    endIndex: endIndex - 1 + snap.originalText.length,
+                    ...segmentProp,
+                  },
+                },
+              },
+            });
+          }
+        }
+      }
+
+      // Sort strictly descending within this segment
+      segmentRequests.sort((a, b) => b.index - a.index);
+      allRequests.push(...segmentRequests.map((item) => item.req));
+    }
+
+    if (allRequests.length > 0) {
       await this.docs.documents.batchUpdate({
         documentId: docId,
-        requestBody: { requests: restoreRequests },
+        requestBody: { requests: allRequests },
       });
     }
   }
