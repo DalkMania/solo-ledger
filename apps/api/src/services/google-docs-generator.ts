@@ -111,7 +111,7 @@ export class GoogleDocsGenerator implements DocumentGenerator {
 
       // 2. Restore unique scalar fields (catches nested tables, headers, footers, & duplicate {{TOTAL}})
       const scalarRestoreEntries = Object.entries(replacements).filter(
-        ([key, val]) => !key.startsWith("{{ITEM_") && val.trim().length > 0,
+        ([key, val]) => !key.startsWith("{{ITEM_") && key !== "{{SUBTOTAL}}" && val.trim().length > 0,
       );
 
       if (scalarRestoreEntries.length > 0) {
