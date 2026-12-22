@@ -1,4 +1,4 @@
-import { configureOpenAPI } from "./lib/configure-open-api.js";
+import { Scalar } from "@scalar/hono-api-reference";
 import { createApp, type AppServices } from "./lib/create-app.js";
 import clientsRouter from "./routes/clients/clients.index.js";
 import invoicesRouter from "./routes/invoices/invoices.index.js";
@@ -7,9 +7,32 @@ import type { Database } from "./db/index.js";
 
 export function buildApp(db: Database, services: AppServices) {
   const app = createApp(db, services);
-  configureOpenAPI(app);
 
   const routes = app.basePath("/api").route("/", clientsRouter).route("/", invoicesRouter).route("/", statsRouter);
+
+  const openApiConfig = {
+    openapi: "3.1.0",
+    info: {
+      version: "0.1.0",
+      title: "SoloLedger API",
+      description: "Personal 1099 freelance invoicing, tax reserve tracking, and PDF generation API",
+    },
+  };
+
+  app.get("/doc", (c) => c.json(routes.getOpenAPI31Document(openApiConfig)));
+
+  app.get(
+    "/reference",
+    Scalar({
+      theme: "kepler",
+      layout: "modern",
+      defaultHttpClient: {
+        targetKey: "js",
+        clientKey: "fetch",
+      },
+      url: "/doc",
+    }),
+  );
 
   return routes;
 }
