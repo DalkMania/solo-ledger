@@ -1,0 +1,89 @@
+import { createRoute, z } from "@hono/zod-openapi";
+import * as HttpStatusCodes from "stoker/http-status-codes";
+import { jsonContent, jsonContentRequired } from "stoker/openapi/helpers";
+import { createErrorSchema, IdUUIDParamsSchema } from "stoker/openapi/schemas";
+import {
+  INVOICE_STATUSES,
+  insertInvoiceSchema,
+  selectClientSchema,
+  selectInvoiceSchema,
+  selectLineItemSchema,
+} from "../../db/schema";
+
+const tags = ["Invoices"];
+
+export const invoiceWithRelationsSchema = selectInvoiceSchema.extend({
+  client: selectClientSchema,
+  lineItems: z.array(selectLineItemSchema),
+});
+
+export const updateInvoiceStatusSchema = z.object({
+  status: z.enum(INVOICE_STATUSES),
+  paidDate: z.iso.date().nullable().optional(),
+});
+
+export const list = createRoute({
+  path: "/invoices",
+  method: "get",
+  tags,
+  responses: {
+    [HttpStatusCodes.OK]: jsonContent(
+      z.array(invoiceWithRelationsSchema),
+      "List of all invoices with client and line items",
+    ),
+  },
+});
+
+export const create = createRoute({
+  path: "/invoices",
+  method: "post",
+  tags,
+  request: {
+    body: jsonContentRequired(insertInvoiceSchema, "Invoice to create"),
+  },
+  responses: {
+    [HttpStatusCodes.CREATED]: jsonContent(invoiceWithRelationsSchema, "The created invoice"),
+    [HttpStatusCodes.NOT_FOUND]: jsonContent(z.object({ message: z.string() }), "Client not found"),
+    [HttpStatusCodes.UNPROCESSABLE_ENTITY]: jsonContent(createErrorSchema(insertInvoiceSchema), "Validation error(s)"),
+  },
+});
+
+export const getOne = createRoute({
+  path: "/invoices/{id}",
+  method: "get",
+  tags,
+  request: {
+    params: IdUUIDParamsSchema,
+  },
+  responses: {
+    [HttpStatusCodes.OK]: jsonContent(invoiceWithRelationsSchema, "Requested invoice"),
+    [HttpStatusCodes.NOT_FOUND]: jsonContent(z.object({ message: z.string() }), "Invoice not found"),
+    [HttpStatusCodes.UNPROCESSABLE_ENTITY]: jsonContent(
+      createErrorSchema(IdUUIDParamsSchema),
+      "Invalid UUID parameter",
+    ),
+  },
+});
+
+export const updateStatus = createRoute({
+  path: "/invoices/{id}/status",
+  method: "patch",
+  tags,
+  request: {
+    params: IdUUIDParamsSchema,
+    body: jsonContentRequired(updateInvoiceStatusSchema, "Status update payload"),
+  },
+  responses: {
+    [HttpStatusCodes.OK]: jsonContent(invoiceWithRelationsSchema, "Updated invoice"),
+    [HttpStatusCodes.NOT_FOUND]: jsonContent(z.object({ message: z.string() }), "Invoice not found"),
+    [HttpStatusCodes.UNPROCESSABLE_ENTITY]: jsonContent(
+      createErrorSchema(updateInvoiceStatusSchema).or(createErrorSchema(IdUUIDParamsSchema)),
+      "Validation error(s)",
+    ),
+  },
+});
+
+export type ListInvoicesRoute = typeof list;
+export type CreateInvoiceRoute = typeof create;
+export type GetOneInvoiceRoute = typeof getOne;
+export type UpdateInvoiceStatusRoute = typeof updateStatus;
