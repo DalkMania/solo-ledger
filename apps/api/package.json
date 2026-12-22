@@ -1,0 +1,37 @@
+{
+  "name": "@solo-ledger/api",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "@hono/node-server": "^2.1.13",
+    "@hono/zod-openapi": "^1.6.5",
+    "@libsql/client": "^0.18.0",
+    "@scalar/hono-api-reference": "^0.12.34",
+    "drizzle-orm": "^0.45.4",
+    "drizzle-zod": "^0.8.3",
+    "hono": "^5.0.4",
+    "stoker": "^2.0.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "cross-env": "^10.1.0",
+    "drizzle-kit": "^0.31.11",
+    "eslint": "^10.17.0",
+    "eslint-plugin-drizzle": "^0.2.3",
+    "eslint-plugin-format": "^2.0.1",
+    "tsc-alias": "^1.9.12",
+    "tsx": "^4.23.16",
+    "turso": "^0.6.0",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}
