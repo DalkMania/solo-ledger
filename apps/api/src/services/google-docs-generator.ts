@@ -15,6 +15,7 @@ interface ServiceAccountKeyFile {
 }
 
 interface ParagraphSnapshot {
+  segmentId: string | null;
   tableIndex: number | null;
   rowIndex: number | null;
   cellIndex: number | null;
@@ -112,13 +113,34 @@ export class GoogleDocsGenerator implements DocumentGenerator {
 
   private capturePlaceholderSnapshots(doc: docs_v1.Schema$Document): ParagraphSnapshot[] {
     const snapshots: ParagraphSnapshot[] = [];
-    const bodyContent = doc.body?.content ?? [];
 
-    bodyContent.forEach((el, topIdx) => {
+    // 1. Main document body
+    this.scanStructuralElements(doc.body?.content ?? [], null, snapshots);
+
+    // 2. Document headers (if present)
+    for (const [headerId, header] of Object.entries(doc.headers ?? {})) {
+      this.scanStructuralElements(header.content ?? [], headerId, snapshots);
+    }
+
+    // 3. Document footers (if present)
+    for (const [footerId, footer] of Object.entries(doc.footers ?? {})) {
+      this.scanStructuralElements(footer.content ?? [], footerId, snapshots);
+    }
+
+    return snapshots;
+  }
+
+  private scanStructuralElements(
+    content: docs_v1.Schema$StructuralElement[],
+    segmentId: string | null,
+    snapshots: ParagraphSnapshot[],
+  ): void {
+    content.forEach((el, topIdx) => {
       if (el.paragraph) {
         const text = (el.paragraph.elements ?? []).map((e) => e.textRun?.content ?? "").join("");
         if (text.includes("{{")) {
           snapshots.push({
+            segmentId,
             tableIndex: null,
             rowIndex: null,
             cellIndex: null,
@@ -134,6 +156,7 @@ export class GoogleDocsGenerator implements DocumentGenerator {
                 const text = (cellEl.paragraph.elements ?? []).map((e) => e.textRun?.content ?? "").join("");
                 if (text.includes("{{")) {
                   snapshots.push({
+                    segmentId,
                     tableIndex: topIdx,
                     rowIndex: rIdx,
                     cellIndex: cIdx,
@@ -147,44 +170,47 @@ export class GoogleDocsGenerator implements DocumentGenerator {
         });
       }
     });
-
-    return snapshots;
   }
 
   private async restorePlaceholderSnapshots(docId: string, snapshots: ParagraphSnapshot[]): Promise<void> {
     if (snapshots.length === 0) return;
 
     const currentDoc = await this.docs.documents.get({ documentId: docId });
-    const currentBody = currentDoc.data.body?.content ?? [];
     const restoreRequests: docs_v1.Schema$Request[] = [];
 
     for (const snap of snapshots) {
+      const containerContent =
+        snap.segmentId === null
+          ? (currentDoc.data.body?.content ?? [])
+          : (currentDoc.data.headers?.[snap.segmentId]?.content ??
+            currentDoc.data.footers?.[snap.segmentId]?.content ??
+            []);
+
       const para =
         snap.tableIndex === null
-          ? currentBody[snap.paragraphIndex]?.paragraph
-          : currentBody[snap.tableIndex]?.table?.tableRows?.[snap.rowIndex!]?.tableCells?.[snap.cellIndex!]?.content?.[
-              snap.paragraphIndex
-            ]?.paragraph;
+          ? containerContent[snap.paragraphIndex]?.paragraph
+          : containerContent[snap.tableIndex]?.table?.tableRows?.[snap.rowIndex!]?.tableCells?.[snap.cellIndex!]
+              ?.content?.[snap.paragraphIndex]?.paragraph;
 
       const elements = para?.elements ?? [];
       const startIndex = elements[0]?.startIndex;
       const endIndex = elements[elements.length - 1]?.endIndex;
 
       if (startIndex !== undefined && startIndex !== null && endIndex !== undefined && endIndex !== null) {
-        // Delete current text while preserving the paragraph's trailing newline (endIndex - 1)
+        const segmentProp = snap.segmentId ? { segmentId: snap.segmentId } : {};
+
         if (endIndex - 1 > startIndex) {
           restoreRequests.push({
             deleteContentRange: {
-              range: { startIndex, endIndex: endIndex - 1 },
+              range: { startIndex, endIndex: endIndex - 1, ...segmentProp },
             },
           });
         }
 
-        // Re-insert the original {{PLACEHOLDER}} string
         if (snap.originalText.length > 0) {
           restoreRequests.push({
             insertText: {
-              location: { index: startIndex },
+              location: { index: startIndex, ...segmentProp },
               text: snap.originalText,
             },
           });
@@ -192,7 +218,6 @@ export class GoogleDocsGenerator implements DocumentGenerator {
       }
     }
 
-    // Sort descending by index so earlier edits do not shift later character indices
     restoreRequests.sort((a, b) => {
       const idxA = a.deleteContentRange?.range?.startIndex ?? a.insertText?.location?.index ?? 0;
       const idxB = b.deleteContentRange?.range?.startIndex ?? b.insertText?.location?.index ?? 0;
