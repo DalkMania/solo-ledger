@@ -5,7 +5,7 @@ import { GoogleDocsGenerator } from "./services/google-docs-generator.js";
 import { LocalPdfStorage } from "./services/local-pdf-storage.js";
 import type { DocumentGenerator } from "./services/pdf-pipeline.js";
 
-const port = Number(process.env.PORT ?? 3000);
+const port = Number(process.env.PORT ?? 8787);
 const db = createDb(process.env.DATABASE_URL ?? "file:local.db", process.env.DATABASE_AUTH_TOKEN);
 
 const pdfStorage = new LocalPdfStorage(process.env.INVOICES_OUTPUT_DIR ?? "./generated-invoices");

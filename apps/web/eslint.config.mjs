@@ -16,7 +16,7 @@ export default createConfig(
         "error",
         {
           case: "kebabCase",
-          ignore: ["README.md", "~__root.tsx"],
+          ignore: ["README.md", "__root.tsx"],
         },
       ],
     },
