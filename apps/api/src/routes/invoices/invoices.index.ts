@@ -6,6 +6,7 @@ const router = createRouter()
   .openapi(routes.list, handlers.list)
   .openapi(routes.create, handlers.create)
   .openapi(routes.getOne, handlers.getOne)
-  .openapi(routes.updateStatus, handlers.updateStatus);
+  .openapi(routes.updateStatus, handlers.updateStatus)
+  .openapi(routes.generatePdf, handlers.generatePdf);
 
 export default router;

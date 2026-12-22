@@ -1,0 +1,33 @@
+import type {
+  DocumentGenerator,
+  GeneratedDocumentResult,
+  InvoiceDocumentPayload,
+  PdfStorage,
+} from "../services/pdf-pipeline.js";
+
+export class FakeDocumentGenerator implements DocumentGenerator {
+  public calls: InvoiceDocumentPayload[] = [];
+
+  async generateInvoicePdf(payload: InvoiceDocumentPayload): Promise<GeneratedDocumentResult> {
+    this.calls.push(payload);
+    return {
+      googleDocId: `fake-doc-${payload.invoiceNumber}`,
+      pdfBuffer: Buffer.from(`%PDF-1.4 fake pdf for ${payload.invoiceNumber}`),
+    };
+  }
+}
+
+export class FakePdfStorage implements PdfStorage {
+  public savedFiles = new Map<string, Buffer>();
+
+  async savePdf(filename: string, pdfBuffer: Buffer): Promise<string> {
+    this.savedFiles.set(filename, pdfBuffer);
+    return `/fake/invoices/${filename}`;
+  }
+}
+
+export function createFakeServices() {
+  const documentGenerator = new FakeDocumentGenerator();
+  const pdfStorage = new FakePdfStorage();
+  return { documentGenerator, pdfStorage };
+}

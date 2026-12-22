@@ -4,6 +4,7 @@ import { testClient } from "hono/testing";
 import { beforeEach, describe, expect, it } from "vitest";
 import { buildApp } from "../../app.js";
 import { createDb } from "../../db/index.js";
+import { createFakeServices } from "../../test/fakes.js";
 
 const migrationsFolder = fileURLToPath(new URL("../../db/migrations", import.meta.url));
 
@@ -14,7 +15,8 @@ describe("Invoices & 1099 Stats API", () => {
   beforeEach(async () => {
     db = createDb(":memory:");
     await migrate(db, { migrationsFolder });
-    const app = buildApp(db);
+    const services = createFakeServices();
+    const app = buildApp(db, services);
     client = testClient(app);
   });
 

@@ -3,6 +3,7 @@ import { testClient } from "hono/testing";
 import { beforeEach, describe, expect, it } from "vitest";
 import { buildApp } from "../../app.js";
 import { createDb } from "../../db/index.js";
+import { createFakeServices } from "../../test/fakes.js";
 
 describe("Clients API", () => {
   let db: ReturnType<typeof createDb>;
@@ -11,7 +12,8 @@ describe("Clients API", () => {
   beforeEach(async () => {
     db = createDb(":memory:");
     await migrate(db, { migrationsFolder: "./src/db/migrations" });
-    const app = buildApp(db);
+    const services = createFakeServices();
+    const app = buildApp(db, services);
     client = testClient(app);
   });
 

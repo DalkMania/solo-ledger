@@ -23,12 +23,13 @@ export function createRouter() {
   });
 }
 
-export function createApp(db: Database) {
+export function createApp(db: Database, services: AppServices) {
   const app = createRouter();
 
   app.use("*", serveEmojiFavicon("🧾"));
   app.use("*", async (c, next) => {
     c.set("db", db);
+    c.set("services", services);
     await next();
   });
 
