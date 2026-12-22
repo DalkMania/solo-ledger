@@ -83,7 +83,24 @@ export const updateStatus = createRoute({
   },
 });
 
+export const generatePdf = createRoute({
+  path: "/invoices/{id}/generate-pdf",
+  method: "post",
+  tags,
+  request: {
+    params: IdUUIDParamsSchema,
+  },
+  responses: {
+    [HttpStatusCodes.OK]: jsonContent(
+      invoiceWithRelationsSchema,
+      "Invoice with generated Google Doc ID and local PDF path",
+    ),
+    [HttpStatusCodes.NOT_FOUND]: jsonContent(z.object({ message: z.string() }), "Invoice not found"),
+  },
+});
+
 export type ListInvoicesRoute = typeof list;
 export type CreateInvoiceRoute = typeof create;
 export type GetOneInvoiceRoute = typeof getOne;
 export type UpdateInvoiceStatusRoute = typeof updateStatus;
+export type GeneratePdfRoute = typeof generatePdf;

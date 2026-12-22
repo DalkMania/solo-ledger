@@ -9,6 +9,7 @@ import type {
   GetOneInvoiceRoute,
   ListInvoicesRoute,
   UpdateInvoiceStatusRoute,
+  GeneratePdfRoute,
 } from "./invoices.routes.js";
 
 export const list: RouteHandler<ListInvoicesRoute, AppBindings> = async (c) => {
@@ -152,4 +153,59 @@ export const updateStatus: RouteHandler<UpdateInvoiceStatusRoute, AppBindings> =
   }
 
   return c.json(fullInvoice, HttpStatusCodes.OK);
+};
+
+const formatUsd = (cents: number) => `$${(cents / 100).toFixed(2)}`;
+
+export const generatePdf: RouteHandler<GeneratePdfRoute, AppBindings> = async (c) => {
+  const db = c.get("db");
+  const { documentGenerator, pdfStorage } = c.get("services");
+  const { id } = c.req.valid("param");
+
+  const invoice = await db.query.invoices.findFirst({
+    where: eq(invoices.id, id),
+    with: {
+      client: true,
+      lineItems: { orderBy: (fields, { asc }) => [asc(fields.sortOrder)] },
+    },
+  });
+
+  if (!invoice) {
+    return c.json({ message: "Invoice not found" }, HttpStatusCodes.NOT_FOUND);
+  }
+
+  const lineItemsFormatted = invoice.lineItems
+    .map(
+      (item) =>
+        `${item.description} (${item.quantity} × ${formatUsd(item.unitPriceCents)}) — ${formatUsd(item.lineTotalCents)}`,
+    )
+    .join("\n");
+
+  const { googleDocId, pdfBuffer } = await documentGenerator.generateInvoicePdf({
+    invoiceNumber: invoice.invoiceNumber,
+    issueDate: invoice.issueDate,
+    dueDate: invoice.dueDate,
+    clientName: invoice.client.name,
+    clientCompany: invoice.client.company,
+    clientEmail: invoice.client.email,
+    lineItemsFormatted,
+    subtotalFormatted: formatUsd(invoice.subtotalCents),
+    notes: invoice.notes ?? "",
+  });
+
+  const localPdfPath = await pdfStorage.savePdf(`${invoice.invoiceNumber}.pdf`, pdfBuffer);
+
+  await db.update(invoices).set({ googleDocId, localPdfPath }).where(eq(invoices.id, invoice.id));
+
+  const updated = await db.query.invoices.findFirst({
+    where: eq(invoices.id, invoice.id),
+    with: {
+      client: true,
+      lineItems: { orderBy: (fields, { asc }) => [asc(fields.sortOrder)] },
+    },
+  });
+
+  if (!updated) throw new Error("Failed to reload invoice after PDF generation");
+
+  return c.json(updated, HttpStatusCodes.OK);
 };
