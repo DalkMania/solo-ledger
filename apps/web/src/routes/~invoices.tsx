@@ -1,9 +1,9 @@
-import { calculateSubtotalCents, calculateTaxReserveCents } from "@solo-ledger/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { api } from "../lib/api";
 import { formatCurrency } from "../lib/format";
+import { addDaysToIsoDate, calculateSubtotalCents, calculateTaxReserveCents } from "@solo-ledger/shared";
 
 export const Route = createFileRoute("/invoices")({
   component: InvoicesPage,
@@ -22,7 +22,7 @@ function InvoicesPage() {
   const [clientId, setClientId] = useState("");
   const [invoiceNumber, setInvoiceNumber] = useState("INV-2026-001");
   const [issueDate, setIssueDate] = useState(today);
-  const [dueDate, setDueDate] = useState(today);
+  const [dueDate, setDueDate] = useState(() => addDaysToIsoDate(today, 10));
   const [taxRatePercent, setTaxRatePercent] = useState(30);
   const [notes, setNotes] = useState("");
   const [items, setItems] = useState<DraftLineItem[]>([
@@ -145,7 +145,13 @@ function InvoicesPage() {
             required
             type="date"
             value={issueDate}
-            onChange={(e) => setIssueDate(e.target.value)}
+            onChange={(e) => {
+              const nextIssueDate = e.target.value;
+              setIssueDate(nextIssueDate);
+              if (nextIssueDate) {
+                setDueDate(addDaysToIsoDate(nextIssueDate, 10));
+              }
+            }}
             className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
           />
           <input

@@ -4,6 +4,7 @@ import {
   calculateSubtotalCents,
   calculateTaxReserveCents,
   getIrsEstimatedTaxQuarter,
+  addDaysToIsoDate,
 } from "./tax.js";
 
 describe("1099 currency & tax math", () => {
@@ -28,5 +29,10 @@ describe("1099 currency & tax math", () => {
     expect(getIrsEstimatedTaxQuarter("2026-04-01")).toEqual({ taxYear: 2026, quarter: "Q2" });
     expect(getIrsEstimatedTaxQuarter("2026-06-01")).toEqual({ taxYear: 2026, quarter: "Q3" });
     expect(getIrsEstimatedTaxQuarter("2026-09-01")).toEqual({ taxYear: 2026, quarter: "Q4" });
+  });
+
+  it("adds days to ISO dates cleanly across month and year boundaries", () => {
+    expect(addDaysToIsoDate("2026-03-25", 10)).toBe("2026-04-04");
+    expect(addDaysToIsoDate("2026-12-26", 10)).toBe("2027-01-05");
   });
 });

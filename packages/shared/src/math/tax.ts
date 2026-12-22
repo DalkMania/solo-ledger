@@ -37,3 +37,17 @@ export function getIrsEstimatedTaxQuarter(isoDate: string): {
   if (month <= 8) return { taxYear, quarter: "Q3" };
   return { taxYear, quarter: "Q4" };
 }
+
+export function addDaysToIsoDate(isoDate: string, days: number): string {
+  const [yearStr, monthStr, dayStr] = isoDate.split("-");
+  const year = Number(yearStr);
+  const month = Number(monthStr);
+  const day = Number(dayStr);
+
+  if (!year || !month || !day) {
+    throw new Error(`Invalid ISO date: ${isoDate}`);
+  }
+
+  const utcDate = new Date(Date.UTC(year, month - 1, day + days));
+  return utcDate.toISOString().slice(0, 10);
+}
