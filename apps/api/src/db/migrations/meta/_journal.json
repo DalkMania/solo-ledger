@@ -15,6 +15,13 @@
       "when": 1797967163493,
       "tag": "0001_lush_vision",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1798024362857,
+      "tag": "0002_famous_betty_ross",
+      "breakpoints": true
     }
   ]
 }

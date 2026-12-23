@@ -4,7 +4,9 @@ import { integer, real, sqliteTable, text } from "drizzle-orm/sqlite-core";
 import { createInsertSchema, createSelectSchema } from "drizzle-zod";
 
 export const INVOICE_STATUSES = ["draft", "sent", "paid", "overdue"] as const;
+export const BILLING_TYPES = ["hourly", "flat"] as const;
 export type InvoiceStatus = (typeof INVOICE_STATUSES)[number];
+export type BillingType = (typeof BILLING_TYPES)[number];
 
 export const clients = sqliteTable("clients", {
   id: text("id")
@@ -17,6 +19,7 @@ export const clients = sqliteTable("clients", {
   city: text("city"),
   state: text("state"),
   postalCode: text("postal_code"),
+  billingType: text("billing_type", { enum: BILLING_TYPES }).notNull().default("hourly"),
   defaultRateCents: integer("default_rate_cents").notNull().default(0),
   paymentTermsDays: integer("payment_terms_days").notNull().default(30),
   createdAt: text("created_at")
@@ -62,6 +65,7 @@ export const invoiceLineItems = sqliteTable("invoice_line_items", {
   invoiceId: text("invoice_id")
     .notNull()
     .references(() => invoices.id, { onDelete: "cascade" }),
+  billingType: text("billing_type", { enum: BILLING_TYPES }).notNull().default("hourly"),
   description: text("description").notNull(),
   quantity: real("quantity").notNull(),
   unitPriceCents: integer("unit_price_cents").notNull(),
@@ -96,6 +100,7 @@ export const selectClientSchema = createSelectSchema(clients);
 export const insertClientSchema = createInsertSchema(clients, {
   name: z.string().min(1),
   email: z.email(),
+  billingType: z.enum(BILLING_TYPES).optional(),
   defaultRateCents: z.int().nonnegative(),
   paymentTermsDays: z.int().min(0).max(180),
 }).omit({
@@ -107,6 +112,7 @@ export const patchClientSchema = insertClientSchema.partial();
 
 export const selectLineItemSchema = createSelectSchema(invoiceLineItems);
 export const insertLineItemSchema = createInsertSchema(invoiceLineItems, {
+  billingType: z.enum(BILLING_TYPES).optional(),
   description: z.string().min(1),
   quantity: z.number().positive(),
   unitPriceCents: z.int().nonnegative(),
