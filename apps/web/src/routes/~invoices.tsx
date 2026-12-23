@@ -84,12 +84,10 @@ function InvoicesPage() {
   const watchedItems = watch("lineItems");
   const watchedTaxPercent = watch("taxRatePercent");
   const selectedClientId = watch("clientId");
-  const selectedClient = clients.find(c => c.id === selectedClientId);
+  const selectedClient = clients.find((c) => c.id === selectedClientId);
 
   const centItems = (watchedItems ?? []).map((item) => {
-    const qty = item.billingType === "flat"
-      ? 1
-      : Number(item.quantity) || 0;
+    const qty = item.billingType === "flat" ? 1 : Number(item.quantity) || 0;
     return {
       billingType: item.billingType,
       description: item.description,
@@ -134,7 +132,7 @@ function InvoicesPage() {
         </CardHeader>
         <CardContent>
           <form
-            onSubmit={handleSubmit(values =>
+            onSubmit={handleSubmit((values) =>
               createInvoice.mutate({
                 clientId: values.clientId,
                 invoiceNumber: values.invoiceNumber,
@@ -143,12 +141,10 @@ function InvoicesPage() {
                 dueDate: values.dueDate,
                 taxRateBps: Math.round(values.taxRatePercent * 100),
                 notes: null,
-                lineItems: values.lineItems.map(item => ({
+                lineItems: values.lineItems.map((item) => ({
                   billingType: item.billingType,
                   description: item.description,
-                  quantity: item.billingType === "flat"
-                    ? 1
-                    : item.quantity,
+                  quantity: item.billingType === "flat" ? 1 : item.quantity,
                   unitPriceCents: Math.round(item.unitPriceDollars * 100),
                 })),
               }),
@@ -166,8 +162,9 @@ function InvoicesPage() {
                     <Select
                       value={field.value}
                       onValueChange={(nextClientId) => {
+                        if (!nextClientId) return;
                         field.onChange(nextClientId);
-                        const match = clients.find(c => c.id === nextClientId);
+                        const match = clients.find((c) => c.id === nextClientId);
                         if (match && fields.length > 0) {
                           setValue("lineItems.0.billingType", match.billingType);
                           setValue("lineItems.0.unitPriceDollars", match.defaultRateCents / 100);
@@ -178,11 +175,11 @@ function InvoicesPage() {
                       }}
                     >
                       <SelectTrigger>
-                        <SelectValue placeholder="Select client..." />
+                        <SelectValue placeholder="Select client...">{selectedClient?.name}</SelectValue>
                       </SelectTrigger>
                       <SelectContent>
-                        {clients.map(c => (
-                          <SelectItem key={c.id} value={c.id}>
+                        {clients.map((c) => (
+                          <SelectItem key={c.id} value={c.id} label={c.name}>
                             {c.name}
                           </SelectItem>
                         ))}
@@ -247,10 +244,9 @@ function InvoicesPage() {
                       billingType: selectedClient?.billingType ?? "hourly",
                       description: "",
                       quantity: 1,
-                      unitPriceDollars: selectedClient
-                        ? selectedClient.defaultRateCents / 100
-                        : 150,
-                    })}
+                      unitPriceDollars: selectedClient ? selectedClient.defaultRateCents / 100 : 150,
+                    })
+                  }
                 >
                   <Plus className="mr-1.5 h-3.5 w-3.5" />
                   Add Line Item
@@ -271,8 +267,7 @@ function InvoicesPage() {
                           <Select
                             value={field.value}
                             onValueChange={(val) => {
-                              if (!val)
-                                return;
+                              if (!val) return;
                               field.onChange(val);
                               if (val === "flat") {
                                 setValue(`lineItems.${idx}.quantity`, 1);
@@ -283,8 +278,12 @@ function InvoicesPage() {
                               <SelectValue />
                             </SelectTrigger>
                             <SelectContent>
-                              <SelectItem value="hourly">Hourly</SelectItem>
-                              <SelectItem value="flat">Flat</SelectItem>
+                              <SelectItem value="hourly" label="Hourly">
+                                Hourly
+                              </SelectItem>
+                              <SelectItem value="flat" label="Flat Rate">
+                                Flat Rate
+                              </SelectItem>
                             </SelectContent>
                           </Select>
                         )}
@@ -344,16 +343,11 @@ function InvoicesPage() {
             <div className="flex flex-wrap items-center justify-between gap-4 border-t pt-4">
               <div className="flex gap-6 text-sm">
                 <span>
-                  Subtotal:
-                  {" "}
-                  <strong>{formatCurrency(previewSubtotalCents)}</strong>
+                  Subtotal: <strong>{formatCurrency(previewSubtotalCents)}</strong>
                 </span>
                 <span className="text-amber-400">
-                  1099 Tax Reserve (
-                  {watchedTaxPercent || 0}
-                  %):
-                  {" "}
-                  <strong>{formatCurrency(previewTaxCents)}</strong>
+                  1099 Tax Reserve ({watchedTaxPercent || 0}
+                  %): <strong>{formatCurrency(previewTaxCents)}</strong>
                 </span>
               </div>
               <Button type="submit" disabled={createInvoice.isPending}>
@@ -365,91 +359,84 @@ function InvoicesPage() {
       </Card>
 
       {/* Invoice Ledger Table */}
-      {isLoading
-        ? (
-            <div className="text-muted-foreground">Loading invoices...</div>
-          )
-        : (
-            <Card>
-              <CardContent className="p-0">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Invoice #</TableHead>
-                      <TableHead>Client</TableHead>
-                      <TableHead>Issued</TableHead>
-                      <TableHead>Due</TableHead>
-                      <TableHead>Amount</TableHead>
-                      <TableHead>Tax Reserve</TableHead>
-                      <TableHead>Status</TableHead>
-                      <TableHead>Actions</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {invoices.map(inv => (
-                      <TableRow key={inv.id}>
-                        <TableCell className="font-medium">{inv.invoiceNumber}</TableCell>
-                        <TableCell>{inv.client.name}</TableCell>
-                        <TableCell className="text-muted-foreground">{inv.issueDate}</TableCell>
-                        <TableCell className="text-muted-foreground">{inv.dueDate}</TableCell>
-                        <TableCell>{formatCurrency(inv.subtotalCents)}</TableCell>
-                        <TableCell className="text-amber-400">{formatCurrency(inv.taxReserveCents)}</TableCell>
-                        <TableCell>
-                          <Badge
-                            variant={inv.status === "paid"
-                              ? "default"
-                              : "secondary"}
-                            className="capitalize"
-                          >
-                            {inv.status}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="flex flex-wrap gap-2">
-                          {inv.status !== "paid" && (
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="secondary"
-                              disabled={markPaid.isPending}
-                              onClick={() => markPaid.mutate(inv.id)}
-                            >
-                              Mark Paid
-                            </Button>
-                          )}
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            disabled={generatePdf.isPending}
-                            onClick={() => generatePdf.mutate(inv.id)}
-                          >
-                            {inv.localPdfPath ? "Regenerate PDF" : "Generate PDF"}
-                          </Button>
-                          {inv.localPdfPath && (
-                            <a
-                              href={`/api/invoices/${inv.id}/pdf`}
-                              target="_blank"
-                              rel="noreferrer"
-                              className={buttonVariants({ variant: "ghost", size: "sm" })}
-                            >
-                              View PDF
-                            </a>
-                          )}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                    {invoices.length === 0 && (
-                      <TableRow>
-                        <TableCell colSpan={8} className="py-8 text-center text-muted-foreground">
-                          No invoices yet. Create one above.
-                        </TableCell>
-                      </TableRow>
-                    )}
-                  </TableBody>
-                </Table>
-              </CardContent>
-            </Card>
-          )}
+      {isLoading ? (
+        <div className="text-muted-foreground">Loading invoices...</div>
+      ) : (
+        <Card>
+          <CardContent className="p-0">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Invoice #</TableHead>
+                  <TableHead>Client</TableHead>
+                  <TableHead>Issued</TableHead>
+                  <TableHead>Due</TableHead>
+                  <TableHead>Amount</TableHead>
+                  <TableHead>Tax Reserve</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {invoices.map((inv) => (
+                  <TableRow key={inv.id}>
+                    <TableCell className="font-medium">{inv.invoiceNumber}</TableCell>
+                    <TableCell>{inv.client.name}</TableCell>
+                    <TableCell className="text-muted-foreground">{inv.issueDate}</TableCell>
+                    <TableCell className="text-muted-foreground">{inv.dueDate}</TableCell>
+                    <TableCell>{formatCurrency(inv.subtotalCents)}</TableCell>
+                    <TableCell className="text-amber-400">{formatCurrency(inv.taxReserveCents)}</TableCell>
+                    <TableCell>
+                      <Badge variant={inv.status === "paid" ? "default" : "secondary"} className="capitalize">
+                        {inv.status}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="flex flex-wrap gap-2">
+                      {inv.status !== "paid" && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="secondary"
+                          disabled={markPaid.isPending}
+                          onClick={() => markPaid.mutate(inv.id)}
+                        >
+                          Mark Paid
+                        </Button>
+                      )}
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={generatePdf.isPending}
+                        onClick={() => generatePdf.mutate(inv.id)}
+                      >
+                        {inv.localPdfPath ? "Regenerate PDF" : "Generate PDF"}
+                      </Button>
+                      {inv.localPdfPath && (
+                        <a
+                          href={`/api/invoices/${inv.id}/pdf`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className={buttonVariants({ variant: "ghost", size: "sm" })}
+                        >
+                          View PDF
+                        </a>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                ))}
+                {invoices.length === 0 && (
+                  <TableRow>
+                    <TableCell colSpan={8} className="py-8 text-center text-muted-foreground">
+                      No invoices yet. Create one above.
+                    </TableCell>
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }

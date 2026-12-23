@@ -71,7 +71,7 @@ function ClientsPage() {
         </CardHeader>
         <CardContent>
           <form
-            onSubmit={handleSubmit(values =>
+            onSubmit={handleSubmit((values) =>
               createClient.mutate({
                 name: values.name,
                 email: values.email,
@@ -116,8 +116,12 @@ function ClientsPage() {
                         <SelectValue placeholder="Select billing type" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="hourly">Hourly</SelectItem>
-                        <SelectItem value="flat">Flat Rate</SelectItem>
+                        <SelectItem value="hourly" label="Hourly">
+                          Hourly
+                        </SelectItem>
+                        <SelectItem value="flat" label="Flat Rate">
+                          Flat Rate
+                        </SelectItem>
                       </SelectContent>
                     </Select>
                   )}
@@ -148,9 +152,7 @@ function ClientsPage() {
 
               <div className="space-y-1.5">
                 <Label htmlFor="rateDollars">
-                  {billingType === "flat"
-                    ? "Default Flat Fee ($)"
-                    : "Hourly Rate ($)"}
+                  {billingType === "flat" ? "Default Flat Fee ($)" : "Hourly Rate ($)"}
                 </Label>
                 <Input
                   id="rateDollars"
@@ -172,77 +174,65 @@ function ClientsPage() {
         </CardContent>
       </Card>
 
-      {isLoading
-        ? (
-            <div className="text-muted-foreground">Loading clients...</div>
-          )
-        : (
-            <Card>
-              <CardContent className="p-0">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Name</TableHead>
-                      <TableHead>Company</TableHead>
-                      <TableHead>Email</TableHead>
-                      <TableHead>Address</TableHead>
-                      <TableHead>Billing</TableHead>
-                      <TableHead>Default Rate</TableHead>
-                      <TableHead>Terms</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {clients.map((c) => {
-                      const location = [
-                        c.city,
-                        [c.state, c.postalCode].filter(Boolean).join(" "),
-                      ]
-                        .filter(Boolean)
-                        .join(", ");
+      {isLoading ? (
+        <div className="text-muted-foreground">Loading clients...</div>
+      ) : (
+        <Card>
+          <CardContent className="p-0">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Name</TableHead>
+                  <TableHead>Company</TableHead>
+                  <TableHead>Email</TableHead>
+                  <TableHead>Address</TableHead>
+                  <TableHead>Billing</TableHead>
+                  <TableHead>Default Rate</TableHead>
+                  <TableHead>Terms</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {clients.map((c) => {
+                  const location = [c.city, [c.state, c.postalCode].filter(Boolean).join(" ")]
+                    .filter(Boolean)
+                    .join(", ");
 
-                      return (
-                        <TableRow key={c.id}>
-                          <TableCell className="font-medium">{c.name}</TableCell>
-                          <TableCell className="text-muted-foreground">{c.company ?? "—"}</TableCell>
-                          <TableCell className="text-muted-foreground">{c.email}</TableCell>
-                          <TableCell className="text-muted-foreground">
-                            {[c.addressLine1, location].filter(Boolean).join(", ") || "—"}
-                          </TableCell>
-                          <TableCell>
-                            <Badge
-                              variant={c.billingType === "flat"
-                                ? "secondary"
-                                : "outline"}
-                              className="capitalize"
-                            >
-                              {c.billingType}
-                            </Badge>
-                          </TableCell>
-                          <TableCell>
-                            {formatCurrency(c.defaultRateCents)}
-                            {c.billingType === "hourly"
-                              ? "/hr"
-                              : ""}
-                          </TableCell>
-                          <TableCell className="text-muted-foreground">
-                            Net
-                            {c.paymentTermsDays}
-                          </TableCell>
-                        </TableRow>
-                      );
-                    })}
-                    {clients.length === 0 && (
-                      <TableRow>
-                        <TableCell colSpan={7} className="py-8 text-center text-muted-foreground">
-                          No clients yet. Add your first client above.
-                        </TableCell>
-                      </TableRow>
-                    )}
-                  </TableBody>
-                </Table>
-              </CardContent>
-            </Card>
-          )}
+                  return (
+                    <TableRow key={c.id}>
+                      <TableCell className="font-medium">{c.name}</TableCell>
+                      <TableCell className="text-muted-foreground">{c.company ?? "—"}</TableCell>
+                      <TableCell className="text-muted-foreground">{c.email}</TableCell>
+                      <TableCell className="text-muted-foreground">
+                        {[c.addressLine1, location].filter(Boolean).join(", ") || "—"}
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant={c.billingType === "flat" ? "secondary" : "outline"} className="capitalize">
+                          {c.billingType}
+                        </Badge>
+                      </TableCell>
+                      <TableCell>
+                        {formatCurrency(c.defaultRateCents)}
+                        {c.billingType === "hourly" ? "/hr" : ""}
+                      </TableCell>
+                      <TableCell className="text-muted-foreground">
+                        Net
+                        {c.paymentTermsDays}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+                {clients.length === 0 && (
+                  <TableRow>
+                    <TableCell colSpan={7} className="py-8 text-center text-muted-foreground">
+                      No clients yet. Add your first client above.
+                    </TableCell>
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }
