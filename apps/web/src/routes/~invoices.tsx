@@ -1,6 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { addDaysToIsoDate, calculateSubtotalCents, calculateTaxReserveCents } from "@solo-ledger/shared";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
@@ -14,8 +13,14 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { api } from "@/lib/api";
 import { formatCurrency } from "@/lib/format";
+import {
+  useClientsQuery,
+  useCreateInvoiceMutation,
+  useGenerateInvoicePdfMutation,
+  useInvoicesQuery,
+  useMarkInvoicePaidMutation,
+} from "@/lib/queries";
 
 export const Route = createFileRoute("/invoices")({
   component: InvoicesPage,
@@ -40,28 +45,9 @@ const invoiceFormSchema = z.object({
 type InvoiceFormValues = z.infer<typeof invoiceFormSchema>;
 
 function InvoicesPage() {
-  const queryClient = useQueryClient();
+  const { data: clients = [] } = useClientsQuery();
+  const { data: invoices = [], isLoading } = useInvoicesQuery();
   const [initialToday] = useState(() => new Date().toISOString().slice(0, 10));
-
-  const { data: clients = [] } = useQuery({
-    queryKey: ["clients"],
-    queryFn: async () => {
-      const res = await api.api.clients.$get();
-      if (!res.ok)
-        throw new Error("Failed to load clients");
-      return res.json();
-    },
-  });
-
-  const { data: invoices = [], isLoading } = useQuery({
-    queryKey: ["invoices"],
-    queryFn: async () => {
-      const res = await api.api.invoices.$get();
-      if (!res.ok)
-        throw new Error("Failed to load invoices");
-      return res.json();
-    },
-  });
 
   const {
     register,
@@ -116,96 +102,27 @@ function InvoicesPage() {
   const previewSubtotalCents = calculateSubtotalCents(centItems);
   const previewTaxCents = calculateTaxReserveCents(previewSubtotalCents, taxRateBps);
 
-  const createInvoice = useMutation({
-    mutationFn: async (values: InvoiceFormValues) => {
-      const itemsPayload = values.lineItems.map(item => ({
-        billingType: item.billingType,
-        description: item.description,
-        quantity: item.billingType === "flat"
-          ? 1
-          : item.quantity,
-        unitPriceCents: Math.round(item.unitPriceDollars * 100),
-      }));
-
-      const res = await api.api.invoices.$post({
-        json: {
-          clientId: values.clientId,
-          invoiceNumber: values.invoiceNumber,
-          status: "sent",
-          issueDate: values.issueDate,
-          dueDate: values.dueDate,
-          taxRateBps: Math.round(values.taxRatePercent * 100),
-          notes: null,
-          lineItems: itemsPayload,
+  const createInvoice = useCreateInvoiceMutation(() => {
+    reset({
+      clientId: "",
+      invoiceNumber: `INV-${initialToday.slice(0, 4)}-${String(invoices.length + 2).padStart(3, "0")}`,
+      issueDate: initialToday,
+      dueDate: addDaysToIsoDate(initialToday, 10),
+      taxRatePercent: 30,
+      lineItems: [
+        {
+          billingType: "hourly",
+          description: "Consulting & Development",
+          quantity: 10,
+          unitPriceDollars: 150,
         },
-      });
-      if (!res.ok)
-        throw new Error("Failed to create invoice");
-      return res.json();
-    },
-    onSuccess: () => {
-      reset({
-        clientId: "",
-        invoiceNumber: `INV-${initialToday.slice(0, 4)}-${String(invoices.length + 2).padStart(3, "0")}`,
-        issueDate: initialToday,
-        dueDate: addDaysToIsoDate(initialToday, 10),
-        taxRatePercent: 30,
-        lineItems: [
-          {
-            billingType: "hourly",
-            description: "Consulting & Development",
-            quantity: 10,
-            unitPriceDollars: 150,
-          },
-        ],
-      });
-      void queryClient.invalidateQueries({
-        queryKey: ["invoices"],
-      });
-      void queryClient.invalidateQueries({
-        queryKey: ["stats"],
-      });
-    },
+      ],
+    });
   });
 
-  const markPaid = useMutation({
-    mutationFn: async (id: string) => {
-      const res = await api.api.invoices[":id"].status.$patch({
-        param: { id },
-        json: {
-          status: "paid",
-          paidDate: new Date().toISOString().slice(0, 10),
-        },
-      });
-      if (!res.ok)
-        throw new Error("Failed to mark invoice paid");
-      return res.json();
-    },
-    onSuccess: () => {
-      void queryClient.invalidateQueries({
-        queryKey: ["invoices"],
-      });
-      void queryClient.invalidateQueries({
-        queryKey: ["stats"],
-      });
-    },
-  });
+  const markPaid = useMarkInvoicePaidMutation();
 
-  const generatePdf = useMutation({
-    mutationFn: async (id: string) => {
-      const res = await api.api.invoices[":id"]["generate-pdf"].$post({
-        param: { id },
-      });
-      if (!res.ok)
-        throw new Error("Failed to generate Google Doc PDF");
-      return res.json();
-    },
-    onSuccess: () => {
-      void queryClient.invalidateQueries({
-        queryKey: ["invoices"],
-      });
-    },
-  });
+  const generatePdf = useGenerateInvoicePdfMutation();
 
   return (
     <div className="space-y-8">
@@ -216,7 +133,28 @@ function InvoicesPage() {
           <CardTitle className="text-base">Create New Invoice</CardTitle>
         </CardHeader>
         <CardContent>
-          <form onSubmit={handleSubmit(values => createInvoice.mutate(values))} className="space-y-6">
+          <form
+            onSubmit={handleSubmit(values =>
+              createInvoice.mutate({
+                clientId: values.clientId,
+                invoiceNumber: values.invoiceNumber,
+                status: "sent",
+                issueDate: values.issueDate,
+                dueDate: values.dueDate,
+                taxRateBps: Math.round(values.taxRatePercent * 100),
+                notes: null,
+                lineItems: values.lineItems.map(item => ({
+                  billingType: item.billingType,
+                  description: item.description,
+                  quantity: item.billingType === "flat"
+                    ? 1
+                    : item.quantity,
+                  unitPriceCents: Math.round(item.unitPriceDollars * 100),
+                })),
+              }),
+            )}
+            className="space-y-6"
+          >
             {/* Header Metadata */}
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
               <div className="space-y-1.5">

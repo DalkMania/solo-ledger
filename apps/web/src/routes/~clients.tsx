@@ -1,5 +1,4 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { Controller, useForm } from "react-hook-form";
 import { z } from "zod";
@@ -11,8 +10,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { api } from "@/lib/api";
 import { formatCurrency } from "@/lib/format";
+import { useClientsQuery, useCreateClientMutation } from "@/lib/queries";
 
 export const Route = createFileRoute("/clients")({
   component: ClientsPage,
@@ -34,8 +33,6 @@ const clientFormSchema = z.object({
 type ClientFormValues = z.infer<typeof clientFormSchema>;
 
 function ClientsPage() {
-  const queryClient = useQueryClient();
-
   const {
     register,
     control,
@@ -61,43 +58,8 @@ function ClientsPage() {
 
   const billingType = watch("billingType");
 
-  const { data: clients = [], isLoading } = useQuery({
-    queryKey: ["clients"],
-    queryFn: async () => {
-      const res = await api.api.clients.$get();
-      if (!res.ok)
-        throw new Error("Failed to fetch clients");
-      return res.json();
-    },
-  });
-
-  const createClient = useMutation({
-    mutationFn: async (values: ClientFormValues) => {
-      const res = await api.api.clients.$post({
-        json: {
-          name: values.name,
-          email: values.email,
-          company: values.company?.trim() || null,
-          addressLine1: values.addressLine1?.trim() || null,
-          city: values.city?.trim() || null,
-          state: values.state?.trim() || null,
-          postalCode: values.postalCode?.trim() || null,
-          billingType: values.billingType,
-          defaultRateCents: Math.round(values.rateDollars * 100),
-          paymentTermsDays: values.paymentTermsDays,
-        },
-      });
-      if (!res.ok)
-        throw new Error("Failed to create client");
-      return res.json();
-    },
-    onSuccess: () => {
-      reset();
-      void queryClient.invalidateQueries({
-        queryKey: ["clients"],
-      });
-    },
-  });
+  const { data: clients = [], isLoading } = useClientsQuery();
+  const createClient = useCreateClientMutation(() => reset());
 
   return (
     <div className="space-y-8">
@@ -108,7 +70,23 @@ function ClientsPage() {
           <CardTitle className="text-base">Add New Client</CardTitle>
         </CardHeader>
         <CardContent>
-          <form onSubmit={handleSubmit(values => createClient.mutate(values))} className="space-y-4">
+          <form
+            onSubmit={handleSubmit(values =>
+              createClient.mutate({
+                name: values.name,
+                email: values.email,
+                company: values.company?.trim() || null,
+                addressLine1: values.addressLine1?.trim() || null,
+                city: values.city?.trim() || null,
+                state: values.state?.trim() || null,
+                postalCode: values.postalCode?.trim() || null,
+                billingType: values.billingType,
+                defaultRateCents: Math.round(values.rateDollars * 100),
+                paymentTermsDays: values.paymentTermsDays,
+              }),
+            )}
+            className="space-y-4"
+          >
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <div className="space-y-1.5">
                 <Label htmlFor="name">Client Name</Label>

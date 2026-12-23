@@ -1,12 +1,11 @@
-import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { api } from "@/lib/api";
 import { formatCurrency } from "@/lib/format";
+import { useStatsQuery } from "@/lib/queries";
 
 const DEFAULT_TAX_YEAR = new Date().getFullYear();
 const TAX_YEAR_OPTIONS = [DEFAULT_TAX_YEAR - 1, DEFAULT_TAX_YEAR, DEFAULT_TAX_YEAR + 1];
@@ -25,19 +24,7 @@ function DashboardPage() {
   const { year: searchYear } = Route.useSearch();
   const year = searchYear ?? DEFAULT_TAX_YEAR;
 
-  const { data, isLoading } = useQuery({
-    queryKey: ["stats", year],
-    queryFn: async () => {
-      const res = await api.api.stats.$get({
-        query: {
-          year: String(year),
-        },
-      });
-      if (!res.ok)
-        throw new Error("Failed to load 1099 stats");
-      return res.json();
-    },
-  });
+  const { data, isLoading } = useStatsQuery(year);
 
   if (isLoading || !data) {
     return (
