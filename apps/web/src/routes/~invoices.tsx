@@ -4,9 +4,20 @@ import { useMemo, useState } from "react";
 import { CreateInvoiceSheet } from "@/components/invoices/create-invoice-sheet";
 import { getInvoiceColumns } from "@/components/invoices/invoice-columns";
 import { DataTable } from "@/components/ui/data-table";
-import { useGenerateInvoicePdfMutation, useInvoicesQuery, useMarkInvoicePaidMutation } from "@/lib/queries";
+import {
+  clientsQueryOptions,
+  invoicesQueryOptions,
+  useGenerateInvoicePdfMutation,
+  useInvoicesQuery,
+  useMarkInvoicePaidMutation,
+} from "@/lib/queries";
 
 export const Route = createFileRoute("/invoices")({
+  loader: ({ context }) =>
+    Promise.all([
+      context.queryClient.query(invoicesQueryOptions()),
+      context.queryClient.query(clientsQueryOptions()),
+    ]),
   component: InvoicesPage,
 });
 

@@ -1,10 +1,9 @@
 import { z } from "@hono/zod-openapi";
+import { BILLING_TYPES, INVOICE_STATUSES } from "@solo-ledger/shared";
 import { relations, sql } from "drizzle-orm";
 import { integer, real, sqliteTable, text } from "drizzle-orm/sqlite-core";
 import { createInsertSchema, createSelectSchema } from "drizzle-zod";
 
-export const INVOICE_STATUSES = ["draft", "sent", "paid", "overdue"] as const;
-export const BILLING_TYPES = ["hourly", "flat"] as const;
 export type InvoiceStatus = (typeof INVOICE_STATUSES)[number];
 export type BillingType = (typeof BILLING_TYPES)[number];
 

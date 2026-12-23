@@ -1,8 +1,10 @@
+import type { ClientFormValues } from "@solo-ledger/shared";
+
 import { zodResolver } from "@hookform/resolvers/zod";
+import { clientFormSchema } from "@solo-ledger/shared";
 import { Plus } from "lucide-react";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import { z } from "zod";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,21 +12,6 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { useCreateClientMutation } from "@/lib/queries";
-
-const clientFormSchema = z.object({
-  name: z.string().min(1, "Client name is required"),
-  email: z.email("Valid email is required"),
-  company: z.string().optional(),
-  addressLine1: z.string().optional(),
-  city: z.string().optional(),
-  state: z.string().optional(),
-  postalCode: z.string().optional(),
-  billingType: z.enum(["hourly", "flat"]),
-  rateDollars: z.number().min(0, "Rate must be 0 or greater"),
-  paymentTermsDays: z.number().int().min(0).max(180),
-});
-
-type ClientFormValues = z.infer<typeof clientFormSchema>;
 
 export function CreateClientSheet() {
   const [open, setOpen] = useState(false);

@@ -3,9 +3,10 @@ import { createFileRoute } from "@tanstack/react-router";
 import { clientColumns } from "@/components/clients/client-columns";
 import { CreateClientSheet } from "@/components/clients/create-client-sheet";
 import { DataTable } from "@/components/ui/data-table";
-import { useClientsQuery } from "@/lib/queries";
+import { clientsQueryOptions, useClientsQuery } from "@/lib/queries";
 
 export const Route = createFileRoute("/clients")({
+  loader: ({ context }) => context.queryClient.query(clientsQueryOptions()),
   component: ClientsPage,
 });
 

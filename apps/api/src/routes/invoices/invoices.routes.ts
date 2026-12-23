@@ -1,15 +1,10 @@
 import { createRoute, z } from "@hono/zod-openapi";
+import { INVOICE_STATUSES } from "@solo-ledger/shared";
 import * as HttpStatusCodes from "stoker/http-status-codes";
 import { jsonContent, jsonContentRequired } from "stoker/openapi/helpers";
 import { createErrorSchema, IdUUIDParamsSchema } from "stoker/openapi/schemas";
 
-import {
-  insertInvoiceSchema,
-  INVOICE_STATUSES,
-  selectClientSchema,
-  selectInvoiceSchema,
-  selectLineItemSchema,
-} from "../../db/schema";
+import { insertInvoiceSchema, selectClientSchema, selectInvoiceSchema, selectLineItemSchema } from "../../db/schema";
 
 const tags = ["Invoices"];
 
@@ -44,9 +39,12 @@ export const create = createRoute({
   },
   responses: {
     [HttpStatusCodes.CREATED]: jsonContent(invoiceWithRelationsSchema, "The created invoice"),
-    [HttpStatusCodes.NOT_FOUND]: jsonContent(z.object({
-      message: z.string(),
-    }), "Client not found"),
+    [HttpStatusCodes.NOT_FOUND]: jsonContent(
+      z.object({
+        message: z.string(),
+      }),
+      "Client not found",
+    ),
     [HttpStatusCodes.UNPROCESSABLE_ENTITY]: jsonContent(createErrorSchema(insertInvoiceSchema), "Validation error(s)"),
   },
 });
@@ -60,9 +58,12 @@ export const getOne = createRoute({
   },
   responses: {
     [HttpStatusCodes.OK]: jsonContent(invoiceWithRelationsSchema, "Requested invoice"),
-    [HttpStatusCodes.NOT_FOUND]: jsonContent(z.object({
-      message: z.string(),
-    }), "Invoice not found"),
+    [HttpStatusCodes.NOT_FOUND]: jsonContent(
+      z.object({
+        message: z.string(),
+      }),
+      "Invoice not found",
+    ),
     [HttpStatusCodes.UNPROCESSABLE_ENTITY]: jsonContent(
       createErrorSchema(IdUUIDParamsSchema),
       "Invalid UUID parameter",
@@ -80,9 +81,12 @@ export const updateStatus = createRoute({
   },
   responses: {
     [HttpStatusCodes.OK]: jsonContent(invoiceWithRelationsSchema, "Updated invoice"),
-    [HttpStatusCodes.NOT_FOUND]: jsonContent(z.object({
-      message: z.string(),
-    }), "Invoice not found"),
+    [HttpStatusCodes.NOT_FOUND]: jsonContent(
+      z.object({
+        message: z.string(),
+      }),
+      "Invoice not found",
+    ),
     [HttpStatusCodes.UNPROCESSABLE_ENTITY]: jsonContent(
       createErrorSchema(updateInvoiceStatusSchema).or(createErrorSchema(IdUUIDParamsSchema)),
       "Validation error(s)",
@@ -102,9 +106,12 @@ export const generatePdf = createRoute({
       invoiceWithRelationsSchema,
       "Invoice with generated Google Doc ID and local PDF path",
     ),
-    [HttpStatusCodes.NOT_FOUND]: jsonContent(z.object({
-      message: z.string(),
-    }), "Invoice not found"),
+    [HttpStatusCodes.NOT_FOUND]: jsonContent(
+      z.object({
+        message: z.string(),
+      }),
+      "Invoice not found",
+    ),
   },
 });
 

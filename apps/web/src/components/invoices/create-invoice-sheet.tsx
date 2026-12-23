@@ -1,9 +1,10 @@
+import type { InvoiceFormValues } from "@solo-ledger/shared";
+
 import { zodResolver } from "@hookform/resolvers/zod";
-import { addDaysToIsoDate, calculateSubtotalCents, calculateTaxReserveCents } from "@solo-ledger/shared";
+import { addDaysToIsoDate, calculateSubtotalCents, calculateTaxReserveCents, invoiceFormSchema } from "@solo-ledger/shared";
 import { Plus, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Controller, useFieldArray, useForm } from "react-hook-form";
-import { z } from "zod";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,24 +13,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { formatCurrency } from "@/lib/format";
 import { useClientsQuery, useCreateInvoiceMutation, useInvoicesQuery } from "@/lib/queries";
-
-const lineItemSchema = z.object({
-  billingType: z.enum(["hourly", "flat"]),
-  description: z.string().min(1, "Description is required"),
-  quantity: z.number().positive("Must be > 0"),
-  unitPriceDollars: z.number().min(0, "Must be >= 0"),
-});
-
-const invoiceFormSchema = z.object({
-  clientId: z.string().min(1, "Select a client"),
-  invoiceNumber: z.string().min(1, "Invoice # is required"),
-  issueDate: z.string().min(1, "Issue date is required"),
-  dueDate: z.string().min(1, "Due date is required"),
-  taxRatePercent: z.number().min(0).max(100),
-  lineItems: z.array(lineItemSchema).min(1, "At least one line item is required"),
-});
-
-type InvoiceFormValues = z.infer<typeof invoiceFormSchema>;
 
 function getNextInvoiceNumber(invoices: Array<{ invoiceNumber: string }>, year: string): string {
   const prefix = `INV-${year}-`;
