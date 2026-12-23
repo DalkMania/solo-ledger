@@ -21,10 +21,14 @@ export const list: RouteHandler<ListInvoicesRoute, AppBindings> = async (c) => {
     with: {
       client: true,
       lineItems: {
-        orderBy: (fields, { asc }) => [asc(fields.sortOrder)],
+        orderBy: (fields, { asc }) => [
+          asc(fields.sortOrder),
+        ],
       },
     },
-    orderBy: (fields, { desc }) => [desc(fields.issueDate)],
+    orderBy: (fields, { desc }) => [
+      desc(fields.issueDate),
+    ],
   });
 
   return c.json(rows, HttpStatusCodes.OK);
@@ -46,7 +50,9 @@ export const create: RouteHandler<CreateInvoiceRoute, AppBindings> = async (c) =
 
   const computedItems = payload.lineItems.map((item, idx) => {
     const billingType = item.billingType ?? "hourly";
-    const normalizedQuantity = billingType === "flat" ? 1 : item.quantity;
+    const normalizedQuantity = billingType === "flat"
+      ? 1
+      : item.quantity;
 
     return {
       billingType,
@@ -86,7 +92,7 @@ export const create: RouteHandler<CreateInvoiceRoute, AppBindings> = async (c) =
     }
 
     await tx.insert(invoiceLineItems).values(
-      computedItems.map((item) => ({
+      computedItems.map(item => ({
         ...item,
         invoiceId: insertedInvoice.id,
       })),
@@ -100,7 +106,9 @@ export const create: RouteHandler<CreateInvoiceRoute, AppBindings> = async (c) =
     with: {
       client: true,
       lineItems: {
-        orderBy: (fields, { asc }) => [asc(fields.sortOrder)],
+        orderBy: (fields, { asc }) => [
+          asc(fields.sortOrder),
+        ],
       },
     },
   });
@@ -121,7 +129,9 @@ export const getOne: RouteHandler<GetOneInvoiceRoute, AppBindings> = async (c) =
     with: {
       client: true,
       lineItems: {
-        orderBy: (fields, { asc }) => [asc(fields.sortOrder)],
+        orderBy: (fields, { asc }) => [
+          asc(fields.sortOrder),
+        ],
       },
     },
   });
@@ -139,7 +149,9 @@ export const updateStatus: RouteHandler<UpdateInvoiceStatusRoute, AppBindings> =
   const { status, paidDate } = c.req.valid("json");
 
   // Default paidDate to today (YYYY-MM-DD) when marking paid without an explicit date
-  const resolvedPaidDate = status === "paid" ? (paidDate ?? new Date().toISOString().slice(0, 10)) : null;
+  const resolvedPaidDate = status === "paid"
+    ? (paidDate ?? new Date().toISOString().slice(0, 10))
+    : null;
 
   const [updated] = await db
     .update(invoices)
@@ -156,7 +168,9 @@ export const updateStatus: RouteHandler<UpdateInvoiceStatusRoute, AppBindings> =
     with: {
       client: true,
       lineItems: {
-        orderBy: (fields, { asc }) => [asc(fields.sortOrder)],
+        orderBy: (fields, { asc }) => [
+          asc(fields.sortOrder),
+        ],
       },
     },
   });
@@ -180,7 +194,9 @@ export const generatePdf: RouteHandler<GeneratePdfRoute, AppBindings> = async (c
     with: {
       client: true,
       lineItems: {
-        orderBy: (fields, { asc }) => [asc(fields.sortOrder)],
+        orderBy: (fields, { asc }) => [
+          asc(fields.sortOrder),
+        ],
       },
     },
   });
@@ -200,9 +216,11 @@ export const generatePdf: RouteHandler<GeneratePdfRoute, AppBindings> = async (c
     clientCity: invoice.client.city,
     clientState: invoice.client.state,
     clientZip: invoice.client.postalCode,
-    lineItems: invoice.lineItems.map((item) => ({
+    lineItems: invoice.lineItems.map(item => ({
       title: item.description,
-      quantity: item.billingType === "flat" ? "—" : String(item.quantity),
+      quantity: item.billingType === "flat"
+        ? "—"
+        : String(item.quantity),
       unitPriceFormatted: formatUsd(item.unitPriceCents),
       amountFormatted: formatUsd(item.lineTotalCents),
     })),
@@ -219,12 +237,15 @@ export const generatePdf: RouteHandler<GeneratePdfRoute, AppBindings> = async (c
     with: {
       client: true,
       lineItems: {
-        orderBy: (fields, { asc }) => [asc(fields.sortOrder)],
+        orderBy: (fields, { asc }) => [
+          asc(fields.sortOrder),
+        ],
       },
     },
   });
 
-  if (!updated) throw new Error("Failed to reload invoice after PDF generation");
+  if (!updated)
+    throw new Error("Failed to reload invoice after PDF generation");
 
   return c.json(updated, HttpStatusCodes.OK);
 };

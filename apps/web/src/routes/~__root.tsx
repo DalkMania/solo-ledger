@@ -12,18 +12,18 @@ export const Route = createRootRouteWithContext<RouterContext>()({
 
 function RootLayout() {
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100">
-      <header className="border-b border-slate-800 bg-slate-900/80 backdrop-blur">
+    <div className="min-h-screen bg-background text-foreground">
+      <header className="border-b bg-card/80 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
           <span className="text-lg font-semibold tracking-tight text-emerald-400">SoloLedger</span>
-          <nav className="flex gap-6 text-sm font-medium text-slate-300">
-            <Link to="/" className="hover:text-white [&.active]:text-emerald-400">
+          <nav className="flex gap-6 text-sm font-medium text-muted-foreground">
+            <Link to="/" search={{}} className="transition-colors hover:text-foreground [&.active]:text-emerald-400">
               1099 Overview
             </Link>
-            <Link to="/invoices" className="hover:text-white [&.active]:text-emerald-400">
+            <Link to="/invoices" className="transition-colors hover:text-foreground [&.active]:text-emerald-400">
               Invoices
             </Link>
-            <Link to="/clients" className="hover:text-white [&.active]:text-emerald-400">
+            <Link to="/clients" className="transition-colors hover:text-foreground [&.active]:text-emerald-400">
               Clients
             </Link>
           </nav>

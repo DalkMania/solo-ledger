@@ -1,7 +1,10 @@
+import type { docs_v1 } from "googleapis";
+
+import { google } from "googleapis";
 import { Buffer } from "node:buffer";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { google, type docs_v1 } from "googleapis";
+
 import type { DocumentGenerator, GeneratedDocumentResult, InvoiceDocumentPayload } from "./pdf-pipeline.js";
 
 export type GoogleDocsConfig = {
@@ -111,7 +114,8 @@ export class GoogleDocsGenerator implements DocumentGenerator {
 
       const pdfBuffer = Buffer.from(exportRes.data as ArrayBuffer);
       return { googleDocId: docId, pdfBuffer };
-    } finally {
+    }
+    finally {
       // 5. Restore the exact pre-edit snapshot across body, headers, footers, & nested tables
       await this.restoreDocSnapshot(docId, snapshots);
     }
@@ -141,7 +145,7 @@ export class GoogleDocsGenerator implements DocumentGenerator {
   ): void {
     elements.forEach((el, idx) => {
       if (el.paragraph) {
-        const text = (el.paragraph.elements ?? []).map((e) => e.textRun?.content ?? "").join("");
+        const text = (el.paragraph.elements ?? []).map(e => e.textRun?.content ?? "").join("");
 
         if (text.includes("{{")) {
           snapshots.push({
@@ -151,13 +155,17 @@ export class GoogleDocsGenerator implements DocumentGenerator {
             originalText: text.replace(/\n$/, ""),
           });
         }
-      } else if (el.table) {
+      }
+      else if (el.table) {
         el.table.tableRows?.forEach((row, rowIndex) => {
           row.tableCells?.forEach((cell, cellIndex) => {
             this.scanElements(
               cell.content ?? [],
               segmentId,
-              [...tablePath, { tableIndex: idx, rowIndex, cellIndex }],
+              [
+                ...tablePath,
+                { tableIndex: idx, rowIndex, cellIndex },
+              ],
               snapshots,
             );
           });
@@ -170,15 +178,16 @@ export class GoogleDocsGenerator implements DocumentGenerator {
     doc: docs_v1.Schema$Document,
     snap: ParagraphSnapshot,
   ): docs_v1.Schema$Paragraph | undefined {
-    let currentElements =
-      snap.segmentId === null
+    let currentElements
+      = snap.segmentId === null
         ? (doc.body?.content ?? [])
         : (doc.headers?.[snap.segmentId]?.content ?? doc.footers?.[snap.segmentId]?.content ?? []);
 
     for (const hop of snap.tablePath) {
-      const cellContent =
-        currentElements[hop.tableIndex]?.table?.tableRows?.[hop.rowIndex]?.tableCells?.[hop.cellIndex]?.content;
-      if (!cellContent) return undefined;
+      const cellContent
+        = currentElements[hop.tableIndex]?.table?.tableRows?.[hop.rowIndex]?.tableCells?.[hop.cellIndex]?.content;
+      if (!cellContent)
+        return undefined;
       currentElements = cellContent;
     }
 
@@ -186,7 +195,8 @@ export class GoogleDocsGenerator implements DocumentGenerator {
   }
 
   private async restoreDocSnapshot(docId: string, snapshots: ParagraphSnapshot[]): Promise<void> {
-    if (snapshots.length === 0) return;
+    if (snapshots.length === 0)
+      return;
 
     const currentDoc = await this.docs.documents.get({ documentId: docId });
 
@@ -211,7 +221,9 @@ export class GoogleDocsGenerator implements DocumentGenerator {
         const endIndex = elements[elements.length - 1]?.endIndex;
 
         if (startIndex !== undefined && startIndex !== null && endIndex !== undefined && endIndex !== null) {
-          const segmentProp = snap.segmentId ? { segmentId: snap.segmentId } : {};
+          const segmentProp = snap.segmentId
+            ? { segmentId: snap.segmentId }
+            : {};
 
           // Insert original placeholder at startIndex first to preserve cell styling
           if (snap.originalText.length > 0) {
@@ -246,7 +258,7 @@ export class GoogleDocsGenerator implements DocumentGenerator {
 
       // Sort strictly descending within each segment so indices never shift
       segmentRequests.sort((a, b) => b.index - a.index);
-      allRequests.push(...segmentRequests.map((item) => item.req));
+      allRequests.push(...segmentRequests.map(item => item.req));
     }
 
     if (allRequests.length > 0) {

@@ -1,25 +1,65 @@
+import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { Controller, useForm } from "react-hook-form";
+import { z } from "zod";
 
-import { api } from "../lib/api";
-import { formatCurrency } from "../lib/format";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { api } from "@/lib/api";
+import { formatCurrency } from "@/lib/format";
 
 export const Route = createFileRoute("/clients")({
   component: ClientsPage,
 });
 
+const clientFormSchema = z.object({
+  name: z.string().min(1, "Client name is required"),
+  email: z.email("Valid email is required"),
+  company: z.string().optional(),
+  addressLine1: z.string().optional(),
+  city: z.string().optional(),
+  state: z.string().optional(),
+  postalCode: z.string().optional(),
+  billingType: z.enum(["hourly", "flat"]),
+  rateDollars: z.number().min(0, "Rate must be 0 or greater"),
+  paymentTermsDays: z.number().int().min(0).max(180),
+});
+
+type ClientFormValues = z.infer<typeof clientFormSchema>;
+
 function ClientsPage() {
   const queryClient = useQueryClient();
-  const [name, setName] = useState("");
-  const [addressLine1, setAddressLine1] = useState("");
-  const [city, setCity] = useState("");
-  const [state, setState] = useState("");
-  const [postalCode, setPostalCode] = useState("");
-  const [email, setEmail] = useState("");
-  const [company, setCompany] = useState("");
-  const [rateDollars, setRateDollars] = useState("150");
-  const [paymentTermsDays, setPaymentTermsDays] = useState("30");
+
+  const {
+    register,
+    control,
+    handleSubmit,
+    watch,
+    reset,
+    formState: { errors },
+  } = useForm<ClientFormValues>({
+    resolver: zodResolver(clientFormSchema),
+    defaultValues: {
+      name: "",
+      email: "",
+      company: "",
+      addressLine1: "",
+      city: "",
+      state: "",
+      postalCode: "",
+      billingType: "hourly",
+      rateDollars: 150,
+      paymentTermsDays: 10,
+    },
+  });
+
+  const billingType = watch("billingType");
 
   const { data: clients = [], isLoading } = useQuery({
     queryKey: ["clients"],
@@ -32,18 +72,19 @@ function ClientsPage() {
   });
 
   const createClient = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (values: ClientFormValues) => {
       const res = await api.api.clients.$post({
         json: {
-          name,
-          email,
-          company: company.trim() || null,
-          addressLine1: addressLine1.trim() || null,
-          city: city.trim() || null,
-          state: state.trim() || null,
-          postalCode: postalCode.trim() || null,
-          defaultRateCents: Math.round(Number(rateDollars || 0) * 100),
-          paymentTermsDays: Number(paymentTermsDays || 30),
+          name: values.name,
+          email: values.email,
+          company: values.company?.trim() || null,
+          addressLine1: values.addressLine1?.trim() || null,
+          city: values.city?.trim() || null,
+          state: values.state?.trim() || null,
+          postalCode: values.postalCode?.trim() || null,
+          billingType: values.billingType,
+          defaultRateCents: Math.round(values.rateDollars * 100),
+          paymentTermsDays: values.paymentTermsDays,
         },
       });
       if (!res.ok)
@@ -51,13 +92,7 @@ function ClientsPage() {
       return res.json();
     },
     onSuccess: () => {
-      setName("");
-      setEmail("");
-      setCompany("");
-      setAddressLine1("");
-      setCity("");
-      setState("");
-      setPostalCode("");
+      reset();
       void queryClient.invalidateQueries({
         queryKey: ["clients"],
       });
@@ -66,132 +101,169 @@ function ClientsPage() {
 
   return (
     <div className="space-y-8">
-      <h1 className="text-2xl font-bold">Clients</h1>
+      <h1 className="text-2xl font-bold tracking-tight">Clients</h1>
 
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          createClient.mutate();
-        }}
-        className="grid gap-4 rounded-xl border border-slate-800 bg-slate-900 p-6 sm:grid-cols-2 lg:grid-cols-5"
-      >
-        <input
-          required
-          placeholder="Client Name"
-          value={name}
-          onChange={e => setName(e.target.value)}
-          className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
-        />
-        <input
-          required
-          type="email"
-          placeholder="Email"
-          value={email}
-          onChange={e => setEmail(e.target.value)}
-          className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
-        />
-        <input
-          placeholder="Company (optional)"
-          value={company}
-          onChange={e => setCompany(e.target.value)}
-          className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
-        />
-        <input
-          placeholder="Street Address (optional)"
-          value={addressLine1}
-          onChange={e => setAddressLine1(e.target.value)}
-          className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm sm:col-span-2"
-        />
-        <input
-          placeholder="City"
-          value={city}
-          onChange={e => setCity(e.target.value)}
-          className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
-        />
-        <input
-          placeholder="State"
-          value={state}
-          onChange={e => setState(e.target.value)}
-          className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
-        />
-        <input
-          placeholder="ZIP Code"
-          value={postalCode}
-          onChange={e => setPostalCode(e.target.value)}
-          className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
-        />
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Add New Client</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={handleSubmit(values => createClient.mutate(values))} className="space-y-4">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="space-y-1.5">
+                <Label htmlFor="name">Client Name</Label>
+                <Input id="name" placeholder="Jane Doe" {...register("name")} />
+                {errors.name && <p className="text-xs text-destructive">{errors.name.message}</p>}
+              </div>
 
-        <input
-          type="number"
-          min="0"
-          step="1"
-          placeholder="Hourly Rate ($)"
-          value={rateDollars}
-          onChange={e => setRateDollars(e.target.value)}
-          className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
-        />
-        <div className="flex gap-2">
-          <input
-            type="number"
-            min="0"
-            max="180"
-            placeholder="Terms (days)"
-            value={paymentTermsDays}
-            onChange={e => setPaymentTermsDays(e.target.value)}
-            className="w-24 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
-          />
-          <button
-            type="submit"
-            disabled={createClient.isPending}
-            className="flex-1 rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-emerald-400 disabled:opacity-50"
-          >
-            Add
-          </button>
-        </div>
-      </form>
+              <div className="space-y-1.5">
+                <Label htmlFor="email">Email</Label>
+                <Input id="email" type="email" placeholder="billing@client.com" {...register("email")} />
+                {errors.email && <p className="text-xs text-destructive">{errors.email.message}</p>}
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="company">Company</Label>
+                <Input id="company" placeholder="Acme Corp (optional)" {...register("company")} />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label>Billing Type</Label>
+                <Controller
+                  control={control}
+                  name="billingType"
+                  render={({ field }) => (
+                    <Select value={field.value} onValueChange={field.onChange}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select billing type" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="hourly">Hourly</SelectItem>
+                        <SelectItem value="flat">Flat Rate</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  )}
+                />
+              </div>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-6">
+              <div className="space-y-1.5 lg:col-span-2">
+                <Label htmlFor="addressLine1">Street Address</Label>
+                <Input id="addressLine1" placeholder="123 Main St" {...register("addressLine1")} />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="city">City</Label>
+                <Input id="city" placeholder="Austin" {...register("city")} />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="state">State</Label>
+                <Input id="state" placeholder="TX" {...register("state")} />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="postalCode">ZIP</Label>
+                <Input id="postalCode" placeholder="78701" {...register("postalCode")} />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="rateDollars">
+                  {billingType === "flat"
+                    ? "Default Flat Fee ($)"
+                    : "Hourly Rate ($)"}
+                </Label>
+                <Input
+                  id="rateDollars"
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  {...register("rateDollars", { valueAsNumber: true })}
+                />
+                {errors.rateDollars && <p className="text-xs text-destructive">{errors.rateDollars.message}</p>}
+              </div>
+            </div>
+
+            <div className="flex justify-end">
+              <Button type="submit" disabled={createClient.isPending}>
+                Add Client
+              </Button>
+            </div>
+          </form>
+        </CardContent>
+      </Card>
 
       {isLoading
         ? (
-            <div className="text-slate-400">Loading clients...</div>
+            <div className="text-muted-foreground">Loading clients...</div>
           )
         : (
-            <div className="overflow-hidden rounded-xl border border-slate-800 bg-slate-900">
-              <table className="w-full text-left text-sm">
-                <thead className="border-b border-slate-800 bg-slate-950/60 text-xs uppercase text-slate-400">
-                  <tr>
-                    <th className="px-4 py-3">Name</th>
-                    <th className="px-4 py-3">Company</th>
-                    <th className="px-4 py-3">Email</th>
-                    <th className="px-4 py-3">Default Rate</th>
-                    <th className="px-4 py-3">Terms</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-800">
-                  {clients.map(c => (
-                    <tr key={c.id}>
-                      <td className="px-4 py-3 font-medium">{c.name}</td>
-                      <td className="px-4 py-3 text-slate-400">{c.company ?? "—"}</td>
-                      <td className="px-4 py-3 text-slate-400">{c.email}</td>
-                      <td className="px-4 py-3">
-                        {formatCurrency(c.defaultRateCents)}
-                        /hr
-                      </td>
-                      <td className="px-4 py-3 text-slate-400">
-                        Net
-                        {c.paymentTermsDays}
-                      </td>
-                    </tr>
-                  ))}
-                  {clients.length === 0 && (
-                    <tr>
-                      <td colSpan={5} className="px-4 py-6 text-center text-slate-500">
-                        No clients yet. Add your first client above.
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
+            <Card>
+              <CardContent className="p-0">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Name</TableHead>
+                      <TableHead>Company</TableHead>
+                      <TableHead>Email</TableHead>
+                      <TableHead>Address</TableHead>
+                      <TableHead>Billing</TableHead>
+                      <TableHead>Default Rate</TableHead>
+                      <TableHead>Terms</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {clients.map((c) => {
+                      const location = [
+                        c.city,
+                        [c.state, c.postalCode].filter(Boolean).join(" "),
+                      ]
+                        .filter(Boolean)
+                        .join(", ");
+
+                      return (
+                        <TableRow key={c.id}>
+                          <TableCell className="font-medium">{c.name}</TableCell>
+                          <TableCell className="text-muted-foreground">{c.company ?? "—"}</TableCell>
+                          <TableCell className="text-muted-foreground">{c.email}</TableCell>
+                          <TableCell className="text-muted-foreground">
+                            {[c.addressLine1, location].filter(Boolean).join(", ") || "—"}
+                          </TableCell>
+                          <TableCell>
+                            <Badge
+                              variant={c.billingType === "flat"
+                                ? "secondary"
+                                : "outline"}
+                              className="capitalize"
+                            >
+                              {c.billingType}
+                            </Badge>
+                          </TableCell>
+                          <TableCell>
+                            {formatCurrency(c.defaultRateCents)}
+                            {c.billingType === "hourly"
+                              ? "/hr"
+                              : ""}
+                          </TableCell>
+                          <TableCell className="text-muted-foreground">
+                            Net
+                            {c.paymentTermsDays}
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                    {clients.length === 0 && (
+                      <TableRow>
+                        <TableCell colSpan={7} className="py-8 text-center text-muted-foreground">
+                          No clients yet. Add your first client above.
+                        </TableCell>
+                      </TableRow>
+                    )}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
           )}
     </div>
   );

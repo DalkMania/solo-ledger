@@ -28,4 +28,10 @@ export default createConfig(
     },
     files: ["src/routes/**/*.tsx"],
   },
+  {
+    files: ["src/components/ui/**/*.tsx"],
+    rules: {
+      "react-refresh/only-export-components": "off",
+    },
+  },
 );
