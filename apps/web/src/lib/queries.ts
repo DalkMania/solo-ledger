@@ -156,3 +156,11 @@ export function useGenerateInvoicePdfMutation() {
     },
   });
 }
+
+export type ClientListItem = Awaited<
+  ReturnType<NonNullable<ReturnType<typeof clientsQueryOptions>["queryFn"]>>
+>[number];
+
+export type InvoiceListItem = Awaited<
+  ReturnType<NonNullable<ReturnType<typeof invoicesQueryOptions>["queryFn"]>>
+>[number];

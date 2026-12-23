@@ -25,6 +25,7 @@
     "@solo-ledger/shared": "workspace:^",
     "@tanstack/react-query": "^5.108.9",
     "@tanstack/react-router": "^1.171.0",
+    "@tanstack/react-table": "^8.21.3",
     "@types/node": "^26.6.12",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
