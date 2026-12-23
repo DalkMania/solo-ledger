@@ -57,26 +57,30 @@ export function DataTable<TData, TValue>({
     },
   });
 
-  const targetColumn = searchColumn ? table.getColumn(searchColumn) : undefined;
+  const targetColumn = searchColumn
+    ? table.getColumn(searchColumn)
+    : undefined;
 
   return (
     <div className="space-y-4">
       {/* Toolbar */}
       {(targetColumn || toolbarSlot) && (
         <div className="flex flex-wrap items-center justify-between gap-3">
-          {targetColumn ? (
-            <div className="relative w-full max-w-xs">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                placeholder={searchPlaceholder}
-                value={(targetColumn.getFilterValue() as string) ?? ""}
-                onChange={(e) => targetColumn.setFilterValue(e.target.value)}
-                className="pl-9"
-              />
-            </div>
-          ) : (
-            <div />
-          )}
+          {targetColumn
+            ? (
+                <div className="relative w-full max-w-xs">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    placeholder={searchPlaceholder}
+                    value={(targetColumn.getFilterValue() as string) ?? ""}
+                    onChange={e => targetColumn.setFilterValue(e.target.value)}
+                    className="pl-9"
+                  />
+                </div>
+              )
+            : (
+                <div />
+              )}
           {toolbarSlot}
         </div>
       )}
@@ -85,32 +89,36 @@ export function DataTable<TData, TValue>({
       <div className="overflow-hidden rounded-xl border bg-card">
         <Table>
           <TableHeader>
-            {table.getHeaderGroups().map((headerGroup) => (
+            {table.getHeaderGroups().map(headerGroup => (
               <TableRow key={headerGroup.id}>
-                {headerGroup.headers.map((header) => (
+                {headerGroup.headers.map(header => (
                   <TableHead key={header.id}>
-                    {header.isPlaceholder ? null : flexRender(header.column.columnDef.header, header.getContext())}
+                    {header.isPlaceholder
+                      ? null
+                      : flexRender(header.column.columnDef.header, header.getContext())}
                   </TableHead>
                 ))}
               </TableRow>
             ))}
           </TableHeader>
           <TableBody>
-            {table.getRowModel().rows.length > 0 ? (
-              table.getRowModel().rows.map((row) => (
-                <TableRow key={row.id}>
-                  {row.getVisibleCells().map((cell) => (
-                    <TableCell key={cell.id}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</TableCell>
-                  ))}
-                </TableRow>
-              ))
-            ) : (
-              <TableRow>
-                <TableCell colSpan={columns.length} className="h-28 text-center text-muted-foreground">
-                  {emptyMessage}
-                </TableCell>
-              </TableRow>
-            )}
+            {table.getRowModel().rows.length > 0
+              ? (
+                  table.getRowModel().rows.map(row => (
+                    <TableRow key={row.id}>
+                      {row.getVisibleCells().map(cell => (
+                        <TableCell key={cell.id}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</TableCell>
+                      ))}
+                    </TableRow>
+                  ))
+                )
+              : (
+                  <TableRow>
+                    <TableCell colSpan={columns.length} className="h-28 text-center text-muted-foreground">
+                      {emptyMessage}
+                    </TableCell>
+                  </TableRow>
+                )}
           </TableBody>
         </Table>
       </div>
@@ -119,8 +127,18 @@ export function DataTable<TData, TValue>({
       {table.getPageCount() > 1 && (
         <div className="flex items-center justify-between text-xs text-muted-foreground">
           <span className="tabular-nums">
-            Page {table.getState().pagination.pageIndex + 1} of {table.getPageCount()} (
-            {table.getFilteredRowModel().rows.length} total)
+            Page
+            {" "}
+            {table.getState().pagination.pageIndex + 1}
+            {" "}
+            of
+            {" "}
+            {table.getPageCount()}
+            {" "}
+            (
+            {table.getFilteredRowModel().rows.length}
+            {" "}
+            total)
           </span>
           <div className="flex items-center gap-2">
             <Button

@@ -165,10 +165,12 @@ function InvoicesPage() {
   const watchedItems = watch("lineItems");
   const watchedTaxPercent = watch("taxRatePercent");
   const selectedClientId = watch("clientId");
-  const selectedClient = clients.find((c) => c.id === selectedClientId);
+  const selectedClient = clients.find(c => c.id === selectedClientId);
 
   const centItems = (watchedItems ?? []).map((item) => {
-    const qty = item.billingType === "flat" ? 1 : Number(item.quantity) || 0;
+    const qty = item.billingType === "flat"
+      ? 1
+      : Number(item.quantity) || 0;
     return {
       billingType: item.billingType,
       description: item.description,
@@ -183,10 +185,10 @@ function InvoicesPage() {
 
   const filteredInvoices = useMemo(() => {
     if (statusFilter === "paid") {
-      return invoices.filter((inv) => inv.status === "paid");
+      return invoices.filter(inv => inv.status === "paid");
     }
     if (statusFilter === "unpaid") {
-      return invoices.filter((inv) => inv.status !== "paid");
+      return invoices.filter(inv => inv.status !== "paid");
     }
     return invoices;
   }, [invoices, statusFilter]);
@@ -211,7 +213,7 @@ function InvoicesPage() {
       },
       {
         id: "clientName",
-        accessorFn: (row) => row.client.name,
+        accessorFn: row => row.client.name,
         header: "Client",
         cell: ({ row }) => <span>{row.original.client.name}</span>,
       },
@@ -295,11 +297,13 @@ function InvoicesPage() {
                 disabled={isGeneratingThisPdf}
                 onClick={() => generatePdf.mutate(inv.id)}
               >
-                {isGeneratingThisPdf ? (
-                  <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <FileText className="mr-1.5 h-3.5 w-3.5" />
-                )}
+                {isGeneratingThisPdf
+                  ? (
+                      <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                    )
+                  : (
+                      <FileText className="mr-1.5 h-3.5 w-3.5" />
+                    )}
                 {inv.localPdfPath ? "Regenerate PDF" : "Generate PDF"}
               </Button>
               {inv.localPdfPath && (
@@ -333,12 +337,12 @@ function InvoicesPage() {
 
         <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
           <SheetTrigger
-            render={
+            render={(
               <Button>
                 <Plus className="mr-1.5 h-4 w-4" />
                 New Invoice
               </Button>
-            }
+            )}
           />
           <SheetContent className="w-full overflow-y-auto sm:max-w-lg!">
             <SheetHeader>
@@ -347,7 +351,7 @@ function InvoicesPage() {
             </SheetHeader>
 
             <form
-              onSubmit={handleSubmit((values) =>
+              onSubmit={handleSubmit(values =>
                 createInvoice.mutate({
                   clientId: values.clientId,
                   invoiceNumber: values.invoiceNumber,
@@ -356,10 +360,12 @@ function InvoicesPage() {
                   dueDate: values.dueDate,
                   taxRateBps: Math.round(values.taxRatePercent * 100),
                   notes: null,
-                  lineItems: values.lineItems.map((item) => ({
+                  lineItems: values.lineItems.map(item => ({
                     billingType: item.billingType,
                     description: item.description,
-                    quantity: item.billingType === "flat" ? 1 : item.quantity,
+                    quantity: item.billingType === "flat"
+                      ? 1
+                      : item.quantity,
                     unitPriceCents: Math.round(item.unitPriceDollars * 100),
                   })),
                 }),
@@ -377,9 +383,10 @@ function InvoicesPage() {
                       <Select
                         value={field.value}
                         onValueChange={(nextClientId) => {
-                          if (!nextClientId) return;
+                          if (!nextClientId)
+                            return;
                           field.onChange(nextClientId);
-                          const match = clients.find((c) => c.id === nextClientId);
+                          const match = clients.find(c => c.id === nextClientId);
                           if (match && fields.length > 0) {
                             setValue("lineItems.0.billingType", match.billingType);
                             setValue("lineItems.0.unitPriceDollars", match.defaultRateCents / 100);
@@ -393,7 +400,7 @@ function InvoicesPage() {
                           <SelectValue placeholder="Select client...">{selectedClient?.name}</SelectValue>
                         </SelectTrigger>
                         <SelectContent>
-                          {clients.map((c) => (
+                          {clients.map(c => (
                             <SelectItem key={c.id} value={c.id} label={c.name}>
                               {c.name}
                             </SelectItem>
@@ -458,7 +465,12 @@ function InvoicesPage() {
                       {/* Row 1: Full-width Description + Remove Button */}
                       <div className="flex items-end gap-2">
                         <div className="flex-1 space-y-1.5">
-                          <Label className="text-xs text-muted-foreground">Item #{idx + 1} Description</Label>
+                          <Label className="text-xs text-muted-foreground">
+                            Item #
+                            {idx + 1}
+                            {" "}
+                            Description
+                          </Label>
                           <Input
                             placeholder="Service or deliverable description"
                             {...register(`lineItems.${idx}.description`)}
@@ -489,7 +501,8 @@ function InvoicesPage() {
                               <Select
                                 value={field.value}
                                 onValueChange={(val) => {
-                                  if (!val) return;
+                                  if (!val)
+                                    return;
                                   field.onChange(val);
                                   if (val === "flat") {
                                     setValue(`lineItems.${idx}.quantity`, 1);
@@ -497,7 +510,11 @@ function InvoicesPage() {
                                 }}
                               >
                                 <SelectTrigger className="w-full">
-                                  <SelectValue>{field.value === "flat" ? "Flat" : "Hourly"}</SelectValue>
+                                  <SelectValue>
+                                    {field.value === "flat"
+                                      ? "Flat"
+                                      : "Hourly"}
+                                  </SelectValue>
                                 </SelectTrigger>
                                 <SelectContent>
                                   <SelectItem value="hourly" label="Hourly">
@@ -552,12 +569,15 @@ function InvoicesPage() {
                         billingType: selectedClient?.billingType ?? "hourly",
                         description: "",
                         quantity: 1,
-                        unitPriceDollars: selectedClient ? selectedClient.defaultRateCents / 100 : 150,
-                      })
-                    }
+                        unitPriceDollars: selectedClient
+                          ? selectedClient.defaultRateCents / 100
+                          : 150,
+                      })}
                   >
                     <Plus className="mr-1.5 h-4 w-4" />
-                    Add Line Item ({fields.length}/5)
+                    Add Line Item (
+                    {fields.length}
+                    /5)
                   </Button>
                 )}
               </div>
@@ -566,11 +586,16 @@ function InvoicesPage() {
               <div className="flex flex-wrap items-center justify-between gap-4 border-t pt-4">
                 <div className="flex flex-col gap-1 text-sm sm:flex-row sm:gap-6">
                   <span>
-                    Subtotal: <strong className="tabular-nums">{formatCurrency(previewSubtotalCents)}</strong>
+                    Subtotal:
+                    {" "}
+                    <strong className="tabular-nums">{formatCurrency(previewSubtotalCents)}</strong>
                   </span>
                   <span className="text-amber-400">
-                    1099 Tax Reserve ({watchedTaxPercent || 0}
-                    %): <strong className="tabular-nums">{formatCurrency(previewTaxCents)}</strong>
+                    1099 Tax Reserve (
+                    {watchedTaxPercent || 0}
+                    %):
+                    {" "}
+                    <strong className="tabular-nums">{formatCurrency(previewTaxCents)}</strong>
                   </span>
                 </div>
 
@@ -589,36 +614,40 @@ function InvoicesPage() {
       </div>
 
       {/* Invoices DataTable with Status Filter Tabs */}
-      {isLoading ? (
-        <div className="text-muted-foreground">Loading invoices...</div>
-      ) : (
-        <DataTable
-          columns={invoiceColumns}
-          data={filteredInvoices}
-          searchColumn="invoiceNumber"
-          searchPlaceholder="Filter by invoice #..."
-          emptyMessage="No invoices match this filter."
-          initialSorting={[{ id: "invoiceNumber", desc: false }]}
-          toolbarSlot={
-            <div className="flex items-center gap-1 rounded-lg border bg-card p-1">
-              {(["all", "unpaid", "paid"] as const).map((tab) => (
-                <button
-                  key={tab}
-                  type="button"
-                  onClick={() => setStatusFilter(tab)}
-                  className={`rounded-md px-3 py-1 text-xs font-medium capitalize transition-colors ${
-                    statusFilter === tab
-                      ? "bg-emerald-500/15 text-emerald-400"
-                      : "text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  {tab}
-                </button>
-              ))}
-            </div>
-          }
-        />
-      )}
+      {isLoading
+        ? (
+            <div className="text-muted-foreground">Loading invoices...</div>
+          )
+        : (
+            <DataTable
+              columns={invoiceColumns}
+              data={filteredInvoices}
+              searchColumn="invoiceNumber"
+              searchPlaceholder="Filter by invoice #..."
+              emptyMessage="No invoices match this filter."
+              initialSorting={[
+                { id: "invoiceNumber", desc: false },
+              ]}
+              toolbarSlot={(
+                <div className="flex items-center gap-1 rounded-lg border bg-card p-1">
+                  {(["all", "unpaid", "paid"] as const).map(tab => (
+                    <button
+                      key={tab}
+                      type="button"
+                      onClick={() => setStatusFilter(tab)}
+                      className={`rounded-md px-3 py-1 text-xs font-medium capitalize transition-colors ${
+                        statusFilter === tab
+                          ? "bg-emerald-500/15 text-emerald-400"
+                          : "text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      {tab}
+                    </button>
+                  ))}
+                </div>
+              )}
+            />
+          )}
     </div>
   );
 }

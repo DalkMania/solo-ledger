@@ -70,7 +70,10 @@ const clientColumns: ColumnDef<ClientListItem>[] = [
     header: "Address",
     cell: ({ row }) => {
       const c = row.original;
-      const location = [c.city, [c.state, c.postalCode].filter(Boolean).join(" ")].filter(Boolean).join(", ");
+      const location = [
+        c.city,
+        [c.state, c.postalCode].filter(Boolean).join(" "),
+      ].filter(Boolean).join(", ");
       return (
         <span className="text-muted-foreground">{[c.addressLine1, location].filter(Boolean).join(", ") || "—"}</span>
       );
@@ -80,7 +83,12 @@ const clientColumns: ColumnDef<ClientListItem>[] = [
     accessorKey: "billingType",
     header: "Billing",
     cell: ({ row }) => (
-      <Badge variant={row.original.billingType === "flat" ? "secondary" : "outline"} className="capitalize">
+      <Badge
+        variant={row.original.billingType === "flat"
+          ? "secondary"
+          : "outline"}
+        className="capitalize"
+      >
         {row.original.billingType}
       </Badge>
     ),
@@ -102,7 +110,9 @@ const clientColumns: ColumnDef<ClientListItem>[] = [
     cell: ({ row }) => (
       <span className="tabular-nums">
         {formatCurrency(row.original.defaultRateCents)}
-        {row.original.billingType === "hourly" ? "/hr" : ""}
+        {row.original.billingType === "hourly"
+          ? "/hr"
+          : ""}
       </span>
     ),
   },
@@ -165,12 +175,12 @@ function ClientsPage() {
 
         <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
           <SheetTrigger
-            render={
+            render={(
               <Button>
                 <Plus className="mr-1.5 h-4 w-4" />
                 Add Client
               </Button>
-            }
+            )}
           />
           <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
             <SheetHeader>
@@ -179,7 +189,7 @@ function ClientsPage() {
             </SheetHeader>
 
             <form
-              onSubmit={handleSubmit((values) =>
+              onSubmit={handleSubmit(values =>
                 createClient.mutate({
                   name: values.name,
                   email: values.email,
@@ -224,11 +234,16 @@ function ClientsPage() {
                       <Select
                         value={field.value}
                         onValueChange={(val) => {
-                          if (val) field.onChange(val);
+                          if (val)
+                            field.onChange(val);
                         }}
                       >
                         <SelectTrigger>
-                          <SelectValue>{field.value === "flat" ? "Flat Rate" : "Hourly"}</SelectValue>
+                          <SelectValue>
+                            {field.value === "flat"
+                              ? "Flat Rate"
+                              : "Hourly"}
+                          </SelectValue>
                         </SelectTrigger>
                         <SelectContent>
                           <SelectItem value="hourly" label="Hourly">
@@ -269,7 +284,9 @@ function ClientsPage() {
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-1.5">
                   <Label htmlFor="rateDollars">
-                    {billingType === "flat" ? "Default Flat Fee ($)" : "Hourly Rate ($)"}
+                    {billingType === "flat"
+                      ? "Default Flat Fee ($)"
+                      : "Hourly Rate ($)"}
                   </Label>
                   <Input
                     id="rateDollars"
@@ -307,18 +324,22 @@ function ClientsPage() {
       </div>
 
       {/* Clients DataTable */}
-      {isLoading ? (
-        <div className="text-muted-foreground">Loading clients...</div>
-      ) : (
-        <DataTable
-          columns={clientColumns}
-          data={clients}
-          searchColumn="name"
-          searchPlaceholder="Filter clients by name..."
-          emptyMessage="No clients yet. Click 'Add Client' to get started."
-          initialSorting={[{ id: "name", desc: false }]}
-        />
-      )}
+      {isLoading
+        ? (
+            <div className="text-muted-foreground">Loading clients...</div>
+          )
+        : (
+            <DataTable
+              columns={clientColumns}
+              data={clients}
+              searchColumn="name"
+              searchPlaceholder="Filter clients by name..."
+              emptyMessage="No clients yet. Click 'Add Client' to get started."
+              initialSorting={[
+                { id: "name", desc: false },
+              ]}
+            />
+          )}
     </div>
   );
 }
