@@ -17,7 +17,7 @@ export default createConfig(
         "error",
         {
           case: "kebabCase",
-          ignore: ["README.md", "__root.tsx"],
+          ignore: ["README.md", "LICENSE.md", "__root.tsx"],
         },
       ],
       "react-refresh/only-export-components": [
