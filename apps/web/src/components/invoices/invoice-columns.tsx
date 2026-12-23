@@ -1,0 +1,144 @@
+import type { ColumnDef } from "@tanstack/react-table";
+
+import { ArrowUpDown, FileText, Loader2 } from "lucide-react";
+
+import type { InvoiceListItem } from "@/lib/queries";
+
+import { Button, buttonVariants } from "@/components/ui/button";
+import { formatCurrency } from "@/lib/format";
+
+import { InvoiceStatusBadge } from "./invoice-status-badge";
+
+type InvoiceColumnsActions = {
+  isMarkingPaid: (id: string) => boolean;
+  isGeneratingPdf: (id: string) => boolean;
+  onMarkPaid: (id: string) => void;
+  onGeneratePdf: (id: string) => void;
+};
+
+export function getInvoiceColumns({
+  isMarkingPaid,
+  isGeneratingPdf,
+  onMarkPaid,
+  onGeneratePdf,
+}: InvoiceColumnsActions): ColumnDef<InvoiceListItem>[] {
+  return [
+    {
+      accessorKey: "invoiceNumber",
+      header: ({ column }) => (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="-ml-3 h-8"
+          onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
+        >
+          Invoice #
+          <ArrowUpDown className="ml-1.5 h-3.5 w-3.5" />
+        </Button>
+      ),
+      cell: ({ row }) => <span className="font-medium tabular-nums">{row.original.invoiceNumber}</span>,
+    },
+    {
+      id: "clientName",
+      accessorFn: row => row.client.name,
+      header: "Client",
+      cell: ({ row }) => <span>{row.original.client.name}</span>,
+    },
+    {
+      accessorKey: "issueDate",
+      header: ({ column }) => (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="-ml-3 h-8"
+          onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
+        >
+          Issued
+          <ArrowUpDown className="ml-1.5 h-3.5 w-3.5" />
+        </Button>
+      ),
+      cell: ({ row }) => <span className="tabular-nums text-muted-foreground">{row.original.issueDate}</span>,
+    },
+    {
+      accessorKey: "dueDate",
+      header: "Due",
+      cell: ({ row }) => <span className="tabular-nums text-muted-foreground">{row.original.dueDate}</span>,
+    },
+    {
+      accessorKey: "subtotalCents",
+      header: ({ column }) => (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="-ml-3 h-8"
+          onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
+        >
+          Amount
+          <ArrowUpDown className="ml-1.5 h-3.5 w-3.5" />
+        </Button>
+      ),
+      cell: ({ row }) => <span className="font-medium tabular-nums">{formatCurrency(row.original.subtotalCents)}</span>,
+    },
+    {
+      accessorKey: "taxReserveCents",
+      header: "Tax Reserve",
+      cell: ({ row }) => (
+        <span className="tabular-nums text-amber-400">{formatCurrency(row.original.taxReserveCents)}</span>
+      ),
+    },
+    {
+      accessorKey: "status",
+      header: "Status",
+      cell: ({ row }) => <InvoiceStatusBadge status={row.original.status} />,
+    },
+    {
+      id: "actions",
+      header: () => <div className="text-right">Actions</div>,
+      cell: ({ row }) => {
+        const inv = row.original;
+        const marking = isMarkingPaid(inv.id);
+        const generating = isGeneratingPdf(inv.id);
+
+        return (
+          <div className="flex flex-wrap justify-end gap-2">
+            {inv.status !== "paid" && (
+              <Button type="button" size="sm" variant="secondary" disabled={marking} onClick={() => onMarkPaid(inv.id)}>
+                {marking && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
+                Mark Paid
+              </Button>
+            )}
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={generating}
+              onClick={() => onGeneratePdf(inv.id)}
+            >
+              {generating
+                ? (
+                    <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                  )
+                : (
+                    <FileText className="mr-1.5 h-3.5 w-3.5" />
+                  )}
+              {inv.localPdfPath ? "Regenerate PDF" : "Generate PDF"}
+            </Button>
+            {inv.localPdfPath && (
+              <a
+                href={`/api/invoices/${inv.id}/pdf`}
+                target="_blank"
+                rel="noreferrer"
+                className={buttonVariants({ variant: "ghost", size: "sm" })}
+              >
+                View PDF
+              </a>
+            )}
+          </div>
+        );
+      },
+    },
+  ];
+}

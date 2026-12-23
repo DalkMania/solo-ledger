@@ -48,11 +48,26 @@ const IRS_DEADLINES: Array<{
   },
 ];
 
-const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] as const;
+const MONTH_NAMES = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+] as const;
 
 function formatMonthLabel(rawMonth: string): string {
   // Handles both "01".."12" and "2026-01".."2026-12"
-  const monthPart = rawMonth.includes("-") ? rawMonth.split("-")[1] : rawMonth;
+  const monthPart = rawMonth.includes("-")
+    ? rawMonth.split("-")[1]
+    : rawMonth;
   const idx = Number(monthPart) - 1;
   return MONTH_NAMES[idx] ?? rawMonth;
 }
@@ -62,7 +77,9 @@ function getNextIrsDeadline(taxYear: number) {
   const todayUtc = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
 
   for (const item of IRS_DEADLINES) {
-    const dueYear = item.nextYear ? taxYear + 1 : taxYear;
+    const dueYear = item.nextYear
+      ? taxYear + 1
+      : taxYear;
     const dueUtc = Date.UTC(dueYear, item.month - 1, item.day);
     const diffDays = Math.ceil((dueUtc - todayUtc) / (1000 * 60 * 60 * 24));
 
@@ -91,7 +108,9 @@ function getNextIrsDeadline(taxYear: number) {
 
 export const Route = createFileRoute("/")({
   validateSearch: (search: Record<string, unknown>): { year?: number | undefined } => ({
-    year: search.year ? Number(search.year) : undefined,
+    year: search.year
+      ? Number(search.year)
+      : undefined,
   }),
   component: DashboardPage,
 });
@@ -114,7 +133,8 @@ function DashboardPage() {
       const existing = totalsByClient.get(inv.clientId);
       if (existing) {
         existing.collectedCents += inv.subtotalCents;
-      } else {
+      }
+      else {
         totalsByClient.set(inv.clientId, {
           name: inv.client.name,
           collectedCents: inv.subtotalCents,
@@ -129,20 +149,22 @@ function DashboardPage() {
     return (
       <div className="text-muted-foreground">
         Loading
-        {year} 1099 ledger...
+        {year}
+        {" "}
+        1099 ledger...
       </div>
     );
   }
 
   const nextDeadline = getNextIrsDeadline(year);
-  const activeQuarterBucket = data.irsQuarters.find((q) => q.quarter === nextDeadline.quarter);
+  const activeQuarterBucket = data.irsQuarters.find(q => q.quarter === nextDeadline.quarter);
 
-  const effectiveReserveRate =
-    data.summary.totalCollectedCents > 0
+  const effectiveReserveRate
+    = data.summary.totalCollectedCents > 0
       ? Math.round((data.summary.taxReserveCents / data.summary.totalCollectedCents) * 1000) / 10
       : 0;
 
-  const chartData = data.monthly.map((m) => ({
+  const chartData = data.monthly.map(m => ({
     month: formatMonthLabel(m.month),
     Billed: m.billedCents / 100,
     SafeToSpend: (m.collectedCents - m.taxReserveCents) / 100,
@@ -154,7 +176,11 @@ function DashboardPage() {
       {/* Header + Tax Year Switcher */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">{data.taxYear} 1099 Income &amp; Tax Overview</h1>
+          <h1 className="text-2xl font-bold tracking-tight">
+            {data.taxYear}
+            {" "}
+            1099 Income &amp; Tax Overview
+          </h1>
           <p className="text-sm text-muted-foreground">
             Cash-basis gross collections and IRS Form 1040-ES quarterly tax set-asides
           </p>
@@ -165,7 +191,8 @@ function DashboardPage() {
           <Select
             value={String(year)}
             onValueChange={(nextYear) => {
-              if (!nextYear) return;
+              if (!nextYear)
+                return;
               void navigate({
                 search: {
                   year: Number(nextYear),
@@ -177,7 +204,7 @@ function DashboardPage() {
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {TAX_YEAR_OPTIONS.map((y) => (
+              {TAX_YEAR_OPTIONS.map(y => (
                 <SelectItem key={y} value={String(y)} label={String(y)}>
                   {y}
                 </SelectItem>
@@ -196,17 +223,25 @@ function DashboardPage() {
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-sm font-semibold text-foreground">
-                Next IRS 1040-ES Deadline: {nextDeadline.dueDateLabel}
+                Next IRS 1040-ES Deadline:
+                {" "}
+                {nextDeadline.dueDateLabel}
               </span>
               <Badge variant="outline" className="border-amber-500/40 text-amber-300 tabular-nums">
-                {nextDeadline.quarter} ({nextDeadline.periodLabel})
+                {nextDeadline.quarter}
+                {" "}
+                (
+                {nextDeadline.periodLabel}
+                )
               </Badge>
             </div>
             <p className="mt-0.5 text-xs text-muted-foreground">
               {nextDeadline.daysRemaining !== null
                 ? `${nextDeadline.daysRemaining} ${
-                    nextDeadline.daysRemaining === 1 ? "day" : "days"
-                  } remaining for ${nextDeadline.quarter} estimated tax payment`
+                  nextDeadline.daysRemaining === 1
+                    ? "day"
+                    : "days"
+                } remaining for ${nextDeadline.quarter} estimated tax payment`
                 : `Final ${year} estimated tax installment period`}
             </p>
           </div>
@@ -214,7 +249,9 @@ function DashboardPage() {
 
         <div className="text-right tabular-nums">
           <div className="text-xs font-medium uppercase tracking-wider text-amber-300/80">
-            {nextDeadline.quarter} Earmarked Reserve
+            {nextDeadline.quarter}
+            {" "}
+            Earmarked Reserve
           </div>
           <div className="text-xl font-bold text-amber-400">
             {formatCurrency(activeQuarterBucket?.taxReserveCents ?? 0)}
@@ -240,7 +277,9 @@ function DashboardPage() {
           label="Tax Set-Aside Reserve"
           value={formatCurrency(data.summary.taxReserveCents)}
           sublabel={
-            effectiveReserveRate > 0 ? `${effectiveReserveRate}% effective reserve rate` : "Earmarked for 1040-ES"
+            effectiveReserveRate > 0
+              ? `${effectiveReserveRate}% effective reserve rate`
+              : "Earmarked for 1040-ES"
           }
           valueClassName="text-amber-400"
           icon={<Landmark className="h-4 w-4 text-amber-400" />}
@@ -266,14 +305,14 @@ function DashboardPage() {
               <BarChart data={chartData}>
                 <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
                 <XAxis dataKey="month" stroke="#94a3b8" fontSize={12} />
-                <YAxis stroke="#94a3b8" fontSize={12} tickFormatter={(v) => `$${v}`} />
+                <YAxis stroke="#94a3b8" fontSize={12} tickFormatter={v => `$${v}`} />
                 <Tooltip
                   contentStyle={{
                     backgroundColor: "#0f172a",
                     borderColor: "#334155",
                     borderRadius: "0.5rem",
                   }}
-                  formatter={(value) => `$${Number(value ?? 0).toFixed(2)}`}
+                  formatter={value => `$${Number(value ?? 0).toFixed(2)}`}
                 />
                 <Legend />
                 <Bar dataKey="Billed" fill="#64748b" radius={[4, 4, 0, 0]} />
@@ -319,7 +358,9 @@ function DashboardPage() {
                       {formatCurrency(q.taxReserveCents)}
                     </div>
                     <div className="mt-1 text-xs tabular-nums text-muted-foreground">
-                      Collected: {formatCurrency(q.collectedCents)}
+                      Collected:
+                      {" "}
+                      {formatCurrency(q.collectedCents)}
                     </div>
                   </div>
                 );
@@ -334,42 +375,53 @@ function DashboardPage() {
             <CardTitle className="text-base">Client Revenue Breakdown</CardTitle>
             <CardDescription>
               Share of
-              {data.taxYear} collected 1099 income by client
+              {data.taxYear}
+              {" "}
+              collected 1099 income by client
             </CardDescription>
           </CardHeader>
           <CardContent>
-            {clientBreakdown.length === 0 ? (
-              <p className="py-8 text-center text-sm text-muted-foreground">
-                No paid invoices recorded for {data.taxYear} yet.
-              </p>
-            ) : (
-              <div className="space-y-4">
-                {clientBreakdown.map((client) => {
-                  const sharePercent =
-                    data.summary.totalCollectedCents > 0
-                      ? Math.round((client.collectedCents / data.summary.totalCollectedCents) * 100)
-                      : 0;
+            {clientBreakdown.length === 0
+              ? (
+                  <p className="py-8 text-center text-sm text-muted-foreground">
+                    No paid invoices recorded for
+                    {" "}
+                    {data.taxYear}
+                    {" "}
+                    yet.
+                  </p>
+                )
+              : (
+                  <div className="space-y-4">
+                    {clientBreakdown.map((client) => {
+                      const sharePercent
+                        = data.summary.totalCollectedCents > 0
+                          ? Math.round((client.collectedCents / data.summary.totalCollectedCents) * 100)
+                          : 0;
 
-                  return (
-                    <div key={client.name} className="space-y-1.5">
-                      <div className="flex items-center justify-between text-sm">
-                        <span className="truncate font-medium">{client.name}</span>
-                        <span className="ml-2 shrink-0 tabular-nums text-muted-foreground">
-                          {formatCurrency(client.collectedCents)} ({sharePercent}
-                          %)
-                        </span>
-                      </div>
-                      <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
-                        <div
-                          className="h-full rounded-full bg-emerald-500 transition-all"
-                          style={{ width: `${sharePercent}%` }}
-                        />
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
+                      return (
+                        <div key={client.name} className="space-y-1.5">
+                          <div className="flex items-center justify-between text-sm">
+                            <span className="truncate font-medium">{client.name}</span>
+                            <span className="ml-2 shrink-0 tabular-nums text-muted-foreground">
+                              {formatCurrency(client.collectedCents)}
+                              {" "}
+                              (
+                              {sharePercent}
+                              %)
+                            </span>
+                          </div>
+                          <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+                            <div
+                              className="h-full rounded-full bg-emerald-500 transition-all"
+                              style={{ width: `${sharePercent}%` }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
           </CardContent>
         </Card>
       </div>
