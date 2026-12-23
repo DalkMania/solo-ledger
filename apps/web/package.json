@@ -13,7 +13,8 @@
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "db:reset": "pnpm --filter @solo-ledger/api db:reset"
   },
   "dependencies": {
     "@base-ui/react": "^1.10.0",
