@@ -4,6 +4,7 @@ import pluginQuery from "@tanstack/eslint-plugin-query";
 export default createConfig(
   {
     react: true,
+    ignores: ["src/routeTree.gen.ts"],
   },
   {
     plugins: {
@@ -20,7 +21,7 @@ export default createConfig(
         },
       ],
       "react-refresh/only-export-components": [
-        "warn",
+        "off",
         {
           allowExportNames: ["Route"],
         },
