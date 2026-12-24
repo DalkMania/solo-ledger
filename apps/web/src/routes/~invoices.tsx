@@ -18,6 +18,15 @@ export const Route = createFileRoute("/invoices")({
       context.queryClient.query(invoicesQueryOptions()),
       context.queryClient.query(clientsQueryOptions()),
     ]),
+  head: () => ({
+    meta: [
+      { title: "Invoices | SoloLedger" },
+      {
+        name: "description",
+        content: "Create hourly or flat-rate invoices, export PDFs, and record 1099 payments.",
+      },
+    ],
+  }),
   component: InvoicesPage,
 });
 

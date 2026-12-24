@@ -31,6 +31,13 @@ export const Route = createFileRoute("/")({
       context.queryClient.query(statsQueryOptions(year)),
       context.queryClient.query(invoicesQueryOptions()),
     ]),
+  head: ({ loaderData }) => ({
+    meta: [
+      {
+        title: `${loaderData?.[0]?.taxYear ?? DEFAULT_TAX_YEAR} 1099 Overview | SoloLedger`,
+      },
+    ],
+  }),
   component: DashboardPage,
 });
 
