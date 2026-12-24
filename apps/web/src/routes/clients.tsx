@@ -1,10 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 
+import { Container } from "@/components/layout/container";
 import { DataTable } from "@/components/ui/data-table";
 import { clientColumns } from "@/features/clients/client-columns";
 import { CreateClientSheet } from "@/features/clients/create-client-sheet";
 import { clientsQueryOptions, useClientsQuery } from "@/lib/queries";
-import { Container } from "@/components/layout/container";
 
 export const Route = createFileRoute("/clients")({
   loader: ({ context }) => context.queryClient.query(clientsQueryOptions()),
@@ -37,18 +37,22 @@ function ClientsPage() {
           <CreateClientSheet />
         </div>
 
-        {isLoading ? (
-          <div className="text-muted-foreground">Loading clients...</div>
-        ) : (
-          <DataTable
-            columns={clientColumns}
-            data={clients}
-            searchColumn="name"
-            searchPlaceholder="Filter clients by name..."
-            initialSorting={[{ id: "name", desc: false }]}
-            emptyMessage="No clients yet. Click 'Add Client' to get started."
-          />
-        )}
+        {isLoading
+          ? (
+              <div className="text-muted-foreground">Loading clients...</div>
+            )
+          : (
+              <DataTable
+                columns={clientColumns}
+                data={clients}
+                searchColumn="name"
+                searchPlaceholder="Filter clients by name..."
+                initialSorting={[
+                  { id: "name", desc: false },
+                ]}
+                emptyMessage="No clients yet. Click 'Add Client' to get started."
+              />
+            )}
       </div>
     </Container>
   );

@@ -4,6 +4,7 @@ import { useMemo } from "react";
 
 import type { ClientRevenueEntry } from "@/features/dashboard/client-revenue-card";
 
+import { Container } from "@/components/layout/container";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ClientRevenueCard } from "@/features/dashboard/client-revenue-card";
 import { IrsDeadlineBanner } from "@/features/dashboard/irs-deadline-banner";
@@ -13,14 +14,15 @@ import { MonthlyCashflowChart } from "@/features/dashboard/monthly-cashflow-char
 import { formatCurrency } from "@/lib/format";
 import { getNextIrsDeadline } from "@/lib/irs-deadlines";
 import { invoicesQueryOptions, statsQueryOptions, useInvoicesQuery, useStatsQuery } from "@/lib/queries";
-import { Container } from "@/components/layout/container";
 
 const DEFAULT_TAX_YEAR = new Date().getFullYear();
 const TAX_YEAR_OPTIONS = [DEFAULT_TAX_YEAR - 1, DEFAULT_TAX_YEAR, DEFAULT_TAX_YEAR + 1];
 
 export const Route = createFileRoute("/")({
   validateSearch: (search: Record<string, unknown>): { year?: number | undefined } => ({
-    year: search.year ? Number(search.year) : undefined,
+    year: search.year
+      ? Number(search.year)
+      : undefined,
   }),
   loaderDeps: ({ search: { year } }) => ({
     year: year ?? DEFAULT_TAX_YEAR,
@@ -58,7 +60,8 @@ function DashboardPage() {
       const existing = totalsByClient.get(inv.clientId);
       if (existing) {
         existing.collectedCents += inv.subtotalCents;
-      } else {
+      }
+      else {
         totalsByClient.set(inv.clientId, {
           name: inv.client.name,
           collectedCents: inv.subtotalCents,
@@ -73,16 +76,18 @@ function DashboardPage() {
     return (
       <div className="text-muted-foreground">
         Loading
-        {year} 1099 ledger...
+        {year}
+        {" "}
+        1099 ledger...
       </div>
     );
   }
 
   const nextDeadline = getNextIrsDeadline(year);
-  const activeQuarterBucket = data.irsQuarters.find((q) => q.quarter === nextDeadline.quarter);
+  const activeQuarterBucket = data.irsQuarters.find(q => q.quarter === nextDeadline.quarter);
 
-  const effectiveReserveRate =
-    data.summary.totalCollectedCents > 0
+  const effectiveReserveRate
+    = data.summary.totalCollectedCents > 0
       ? Math.round((data.summary.taxReserveCents / data.summary.totalCollectedCents) * 1000) / 10
       : 0;
 
@@ -92,7 +97,11 @@ function DashboardPage() {
         {/* Header + Tax Year Switcher */}
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight">{data.taxYear} 1099 Income &amp; Tax Overview</h1>
+            <h1 className="text-2xl font-bold tracking-tight">
+              {data.taxYear}
+              {" "}
+              1099 Income &amp; Tax Overview
+            </h1>
             <p className="text-sm text-muted-foreground">
               Cash-basis gross collections and IRS Form 1040-ES quarterly tax set-asides
             </p>
@@ -103,7 +112,8 @@ function DashboardPage() {
             <Select
               value={String(year)}
               onValueChange={(nextYear: string | null) => {
-                if (!nextYear) return;
+                if (!nextYear)
+                  return;
                 void navigate({
                   search: {
                     year: Number(nextYear),
@@ -115,7 +125,7 @@ function DashboardPage() {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {TAX_YEAR_OPTIONS.map((y) => (
+                {TAX_YEAR_OPTIONS.map(y => (
                   <SelectItem key={y} value={String(y)} label={String(y)}>
                     {y}
                   </SelectItem>
@@ -153,7 +163,9 @@ function DashboardPage() {
             label="Tax Set-Aside Reserve"
             value={formatCurrency(data.summary.taxReserveCents)}
             sublabel={
-              effectiveReserveRate > 0 ? `${effectiveReserveRate}% effective reserve rate` : "Earmarked for 1040-ES"
+              effectiveReserveRate > 0
+                ? `${effectiveReserveRate}% effective reserve rate`
+                : "Earmarked for 1040-ES"
             }
             valueClassName="text-amber-400"
             icon={<Landmark className="h-4 w-4 text-amber-400" />}

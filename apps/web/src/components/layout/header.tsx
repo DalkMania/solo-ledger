@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 
-import { Logo } from "./logo";
 import { Container } from "./container";
+import { Logo } from "./logo";
 
 export function Header() {
   return (
