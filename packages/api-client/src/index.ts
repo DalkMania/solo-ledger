@@ -3,8 +3,8 @@ import type { ClientRequestOptions } from "hono/client";
 
 import { hc } from "hono/client";
 
-export function createApiClient(baseUrl: string = "/", options?: ClientRequestOptions) {
+export type ApiClient = ReturnType<typeof hc<AppType>>;
+
+export function createApiClient(baseUrl: string = "/", options?: ClientRequestOptions): ApiClient {
   return hc<AppType>(baseUrl, options);
 }
-
-export type ApiClient = ReturnType<typeof createApiClient>;

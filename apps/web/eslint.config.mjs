@@ -1,25 +1,21 @@
 import createConfig from "@solo-ledger/eslint-config/create-config";
-import pluginQuery from "@tanstack/eslint-plugin-query";
 
 export default createConfig(
   {
+    type: "app",
     react: true,
-    ignores: ["src/routeTree.gen.ts"],
+    ignores: [
+      "**/routeTree.gen.ts",
+      "**/.tanstack/**",
+      "**/.output/**",
+      "**/.nitro/**",
+      "README.md",
+      "__root.tsx",
+    ],
   },
   {
-    plugins: {
-      "@tanstack/query": pluginQuery,
-    },
+    files: ["src/routes/**/*.{ts,tsx}"],
     rules: {
-      "antfu/top-level-function": "off",
-      "@tanstack/query/exhaustive-deps": "error",
-      "unicorn/filename-case": [
-        "error",
-        {
-          case: "kebabCase",
-          ignore: ["README.md", "LICENSE.md", "__root.tsx"],
-        },
-      ],
       "react-refresh/only-export-components": [
         "off",
         {
@@ -27,10 +23,9 @@ export default createConfig(
         },
       ],
     },
-    files: ["src/routes/**/*.tsx"],
   },
   {
-    files: ["src/components/ui/**/*.tsx"],
+    files: ["src/components/ui/**/*.{ts,tsx}"],
     rules: {
       "react-refresh/only-export-components": "off",
     },

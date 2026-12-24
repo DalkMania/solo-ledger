@@ -1,2 +1,2 @@
-export * from "./math/tax.js";
-export * from "./schemas/ledger.js";
+export * from "./math/tax";
+export * from "./schemas/ledger";

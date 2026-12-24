@@ -1,16 +1,16 @@
 {
   "name": "solo-ledger",
+  "private": true,
   "version": "1.0.0",
   "description": "",
   "main": "index.js",
   "type": "module",
-  "private": true,
   "scripts": {
-    "dev": "pnpm --parallel --stream dev",
+    "dev": "pnpm --parallel -r dev",
     "build": "pnpm -r build",
-    "test": "pnpm -r test",
     "typecheck": "pnpm -r typecheck",
-    "lint": "pnpm -r lint"
+    "lint": "pnpm -r lint",
+    "test": "pnpm -r test"
   },
   "keywords": [],
   "author": "",

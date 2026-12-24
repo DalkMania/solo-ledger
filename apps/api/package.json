@@ -26,6 +26,7 @@
     "@hono/zod-openapi": "^1.6.5",
     "@libsql/client": "^0.18.0",
     "@scalar/hono-api-reference": "^0.12.34",
+    "@solo-ledger/env": "workspace:*",
     "@solo-ledger/eslint-config": "workspace:^",
     "@solo-ledger/shared": "workspace:^",
     "drizzle-orm": "^0.45.4",

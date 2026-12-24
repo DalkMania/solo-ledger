@@ -1,25 +1,22 @@
 {
   "name": "@solo-ledger/api-client",
   "type": "module",
-  "version": "1.0.0",
-  "description": "",
-  "author": "",
-  "license": "ISC",
-  "keywords": [],
-  "main": "./dist/index.js",
+  "version": "0.1.0",
+  "private": true,
+  "exports": {
+    ".": "./src/index.ts"
+  },
   "scripts": {
-    "dev": "tsc --watch",
-    "build": "rm -rf dist && tsc",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@solo-ledger/api": "workspace:^",
-    "@solo-ledger/eslint-config": "workspace:^",
-    "@types/node": "^26.6.12",
     "hono": "^5.0.4"
   },
   "devDependencies": {
+    "@solo-ledger/api": "workspace:*",
+    "@solo-ledger/eslint-config": "workspace:*",
+    "@types/node": "^25.5.0",
     "eslint": "^10.17.0",
     "typescript": "^7.1.2"
   }

@@ -1,11 +1,12 @@
 import { Link } from "@tanstack/react-router";
 
 import { Logo } from "./logo";
+import { Container } from "./container";
 
 export function Header() {
   return (
     <header className="sticky top-0 z-30 border-b bg-card/80 backdrop-blur">
-      <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-3.5">
+      <Container className="mx-auto flex items-center justify-between px-6 py-3.5">
         <Link to="/" search={{}} className="group flex items-center gap-2.5">
           <Logo />
         </Link>
@@ -31,7 +32,7 @@ export function Header() {
             Clients
           </Link>
         </nav>
-      </div>
+      </Container>
     </header>
   );
 }

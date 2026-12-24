@@ -1,5 +1,11 @@
 import createConfig from "@solo-ledger/eslint-config/create-config";
 
 export default createConfig({
-  ignores: ["src/db/migrations/**", "generated-invoices/**", "public/**"],
+  type: "app",
+  ignores: [
+    "**/db/migrations/**",
+    "generated-invoices/**",
+    "public/**",
+    "*.db*",
+  ],
 });

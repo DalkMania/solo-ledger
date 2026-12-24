@@ -11,7 +11,7 @@ SoloLedger is built for independent contractors who want instant visibility into
 - **1099 Cash-Basis Tax & Income Dashboard:** Tracks total billed, collected gross income (recognized by `paidDate`), safe-to-spend net earnings, and automated tax reserves (`basis points` precision), visualized with **Recharts** and grouped into **IRS 1040-ES quarterly windows** (`Q1`–`Q4`) with an active deadline countdown banner and client revenue share breakdown.
 - **Hourly & Flat-Rate Invoicing:** Supports both hourly and flat-rate billing at the client and line-item level with client default auto-fill, automatic `dueDate` calculation (`issueDate + 10 days`), sequential `INV-YYYY-NNNN` numbering, and `shadcn/ui` slide-over drawers + sortable/filterable **TanStack DataTables**.
 - **Google Docs Template -> Local PDF Pipeline:** Populates a styled Google Docs invoice template via the Google Docs & Drive APIs, exports a single-page PDF to local disk, streams it directly in the browser, and restores template placeholders using recursive structural document coordinates.
-- **End-to-End Type Safety without Codegen:** Single-source-of-truth **Drizzle ORM** + **Zod** schemas in `@solo-ledger/shared` power **OpenAPI 3.1** validation, interactive **Scalar** API documentation, `react-hook-form` validation, and a pre-compiled **Hono RPC** client (`@solo-ledger/api-client`) prefetched via **TanStack Router** intent loaders.
+- **End-to-End Type Safety without Codegen:** Single-source-of-truth **Drizzle ORM** + **Zod** schemas in `@solo-ledger/shared` power **OpenAPI 3.1** validation, interactive **Scalar** API documentation, `react-hook-form` validation, and a typed **Hono RPC** client (`@solo-ledger/api-client`) prefetched via **TanStack Start** & **TanStack Query** SSR loaders.
 
 ---
 
@@ -20,11 +20,11 @@ SoloLedger is built for independent contractors who want instant visibility into
 ```text
 +----------------------------------------------------------------------+
 
-|                        apps/web (Vite + React)                       |
-|   TanStack Router (intent loaders) • TanStack Query & Table • shadcn |
+|                   apps/web (TanStack Start + React)                  |
+|   SSR Intent Loaders • TanStack Query & Table • shadcn/ui (Base UI)  |
 +----------------------------------+-----------------------------------+
                                    |  Typed Hono RPC (hc<AppType>)
-                                   |  Vite /api proxy -> :8787
+                                   |  SSR API_URL / Vite /api proxy -> :8787
                                    v
 +----------------------------------+-----------------------------------+
 
@@ -48,9 +48,10 @@ SoloLedger is built for independent contractors who want instant visibility into
 solo-ledger/
 ├── apps/
 │   ├── api/                 # OpenAPIHono server, Drizzle SQLite schema, & Google Docs/Drive adapters
-│   └── web/                 # Vite + TanStack Router/Query/Table + shadcn/ui + Recharts frontend
+│   └── web/                 # TanStack Start SSR + TanStack Query/Table + shadcn/ui + Recharts frontend
 ├── packages/
-│   ├── api-client/          # Pre-built Hono RPC client (.d.ts) for fast frontend type inference
+│   ├── api-client/          # Typed Hono RPC client wrapper (hc<AppType>)
+│   ├── env/                 # Centralized Zod environment validation (@solo-ledger/env/api & /web)
 │   ├── eslint-config/       # Shared ESLint flat configuration
 │   └── shared/              # Pure domain math (cents/bps, IRS quarters) & shared Zod schemas
 ├── docs/
@@ -64,7 +65,7 @@ solo-ledger/
 
 Key design trade-offs are documented in [`docs/adr/`](./docs/adr/):
 
-1. **[ADR 001 — Local-First Web Architecture over Electron or Next.js](./docs/adr/001-local-first-web-architecture.md):** Why a decoupled Hono API + Vite SPA beats bundling a 150MB Chromium wrapper while remaining cloud-ready.
+1. **[ADR 001 — Local-First Web Architecture over Electron or Next.js](./docs/adr/001-local-first-web-architecture.md):** Why a decoupled Hono API + TanStack Start web app beats bundling a 150MB Chromium wrapper while remaining cloud-ready.
 2. **[ADR 002 — Integer-Cent Currency, Basis-Point Tax Rates, and Cash-Basis 1099 Math](./docs/adr/002-integer-cents-and-cash-basis-1099-math.md):** Why money is stored in integer cents, tax rates in basis points, and 1099 income is recognized strictly by `paidDate` across IRS 1040-ES periods.
 3. **[ADR 003 — In-Place Google Docs Template Population with Structural Coordinate Restoration](./docs/adr/003-google-docs-template-snapshot-pipeline.md):** How editing a shared template in place and restoring via recursive structural coordinates avoids Google Service Account `0 GB` storage quota limits and value-collision bugs.
 
@@ -75,7 +76,7 @@ Key design trade-offs are documented in [`docs/adr/`](./docs/adr/):
 ### Prerequisites
 
 - **Node.js** 22+
-- **pnpm** 9+
+- **pnpm** 10+
 - A Google Cloud project with the **Google Drive API** and **Google Docs API** enabled, plus a Service Account JSON key.
 
 ### 1. Install Dependencies
@@ -86,14 +87,16 @@ pnpm install
 
 ### 2. Configure Environment Variables
 
-Create `apps/api/.env`:
+Create a `.env` file in the repository root:
 
 ```env
 PORT=8787
+LOG_LEVEL=info
 DATABASE_URL=file:local.db
 INVOICES_OUTPUT_DIR=./generated-invoices
 GOOGLE_SERVICE_ACCOUNT_KEY_PATH=./service-account.json
 GOOGLE_TEMPLATE_DOC_ID=your-google-doc-template-id
+API_URL=http://localhost:8787
 ```
 
 Place your Service Account JSON key at `apps/api/service-account.json` and share your Google Doc invoice template with the Service Account's `client_email` as **Editor**.
@@ -105,12 +108,10 @@ Place your Service Account JSON key at `apps/api/service-account.json` and share
 - **Line Items (Rows 1–5):** `{{ITEM_1_TITLE}}`, `{{ITEM_1_QTY}}`, `{{ITEM_1_PRICE}}`, `{{ITEM_1_AMOUNT}}` (through `ITEM_5_*`)
 - **Totals:** `{{SUBTOTAL}}`, `{{TOTAL}}`
 
-### 3. Run Database Migrations & Build Workspace Packages
+### 3. Run Database Migrations
 
 ```bash
 pnpm --filter @solo-ledger/api db:migrate
-pnpm --filter @solo-ledger/shared build
-pnpm --filter @solo-ledger/api-client build
 ```
 
 ### 4. Start Development Servers
@@ -119,7 +120,7 @@ pnpm --filter @solo-ledger/api-client build
 pnpm dev
 ```
 
-- **Web Dashboard:** `http://localhost:5173`
+- **Web Dashboard:** `http://localhost:3000`
 - **Interactive OpenAPI Docs (Scalar):** `http://localhost:8787/reference`
 - **OpenAPI 3.1 JSON Spec:** `http://localhost:8787/doc`
 
@@ -129,11 +130,11 @@ pnpm dev
 
 | Command          | Description                                                                                         |
 | :--------------- | :-------------------------------------------------------------------------------------------------- |
-| `pnpm dev`       | Starts the Hono API (`:8787`), `api-client` type watcher, and Vite frontend (`:5173`) in parallel   |
+| `pnpm dev`       | Starts the Hono API (`:8787`) and TanStack Start frontend (`:3000`) in parallel                     |
 | `pnpm test`      | Runs unit tests (`@solo-ledger/shared`) and in-memory SQLite integration tests (`@solo-ledger/api`) |
 | `pnpm typecheck` | Runs strict TypeScript checks across all apps and packages                                          |
 | `pnpm lint`      | Lints the entire monorepo using the shared ESLint flat config                                       |
-| `pnpm build`     | Compiles all packages and builds the production frontend bundle                                     |
+| `pnpm build`     | Compiles the API and builds the production TanStack Start bundle                                    |
 
 ---
 

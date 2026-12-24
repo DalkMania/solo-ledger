@@ -3,7 +3,7 @@ import { Badge } from "../ui/badge";
 
 function ReactBadge() {
   return (
-    <a href="https://tailwindcss.com" target="_blank">
+    <a href="https://react.dev" target="_blank">
       <Badge variant="outline">
         <ReactIcon />
         React

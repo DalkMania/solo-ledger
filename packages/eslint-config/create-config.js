@@ -1,6 +1,8 @@
 import antfu from "@antfu/eslint-config";
 
-export default function createConfig(options, ...userConfigs) {
+export default function createConfig(options = {}, ...userConfigs) {
+  const { ignores = [], ...restOptions } = options;
+
   return antfu(
     {
       type: "app",
@@ -11,7 +13,7 @@ export default function createConfig(options, ...userConfigs) {
         semi: true,
         quotes: "double",
       },
-      ...options,
+      ...restOptions,
     },
     {
       rules: {
@@ -38,5 +40,8 @@ export default function createConfig(options, ...userConfigs) {
       },
     },
     ...userConfigs,
+    {
+      ignores: ["**/node_modules/**", "**/dist/**", "**/.tanstack/**", "**/.nitro/**", "**/.output/**", ...ignores],
+    },
   );
 }
