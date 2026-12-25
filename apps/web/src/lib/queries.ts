@@ -1,4 +1,5 @@
 import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 
 import { api } from "./api";
 
@@ -103,7 +104,11 @@ export function useCreateClientMutation(onSuccessCallback?: () => void) {
     },
     onSuccess: () => {
       onSuccessCallback?.();
+      toast.success("Client added");
       void queryClient.invalidateQueries({ queryKey: queryKeys.clients });
+    },
+    onError: () => {
+      toast.error("Failed to add client");
     },
   });
 }
@@ -122,12 +127,14 @@ export function useCreateInvoiceMutation(onSuccessCallback?: () => void) {
       return res.json();
     },
     onSuccess: () => {
+      toast.success("Invoice created");
       onSuccessCallback?.();
       void queryClient.invalidateQueries({ queryKey: queryKeys.invoices });
       void queryClient.invalidateQueries({
         queryKey: ["stats"],
       });
     },
+    onError: () => toast.error("Failed to create invoice"),
   });
 }
 
@@ -149,11 +156,13 @@ export function useMarkInvoicePaidMutation() {
       return res.json();
     },
     onSuccess: () => {
+      toast.success("Invoice marked as paid");
       void queryClient.invalidateQueries({ queryKey: queryKeys.invoices });
       void queryClient.invalidateQueries({
         queryKey: ["stats"],
       });
     },
+    onError: () => toast.error("Failed to update invoice status"),
   });
 }
 
@@ -171,8 +180,10 @@ export function useGenerateInvoicePdfMutation() {
       return res.json();
     },
     onSuccess: () => {
+      toast.success("Invoice PDF generated");
       void queryClient.invalidateQueries({ queryKey: queryKeys.invoices });
     },
+    onError: () => toast.error("Failed to generate PDF"),
   });
 }
 
@@ -191,8 +202,10 @@ export function useUpdateSettingsMutation(onSuccessCallback?: () => void) {
     },
     onSuccess: (updated) => {
       onSuccessCallback?.();
+      toast.success("Settings saved");
       queryClient.setQueryData(queryKeys.settings, updated);
     },
+    onError: () => toast.error("Failed to save settings"),
   });
 }
 
@@ -240,11 +253,13 @@ export function useCreateExpenseMutation(onSuccessCallback?: () => void) {
     },
     onSuccess: () => {
       onSuccessCallback?.();
+      toast.success("Expense logged");
       void queryClient.invalidateQueries({ queryKey: queryKeys.expenses });
       void queryClient.invalidateQueries({
         queryKey: ["stats"],
       });
     },
+    onError: () => toast.error("Failed to log expense"),
   });
 }
 
@@ -261,11 +276,13 @@ export function useDeleteExpenseMutation() {
       }
     },
     onSuccess: () => {
+      toast.success("Expense deleted");
       void queryClient.invalidateQueries({ queryKey: queryKeys.expenses });
       void queryClient.invalidateQueries({
         queryKey: ["stats"],
       });
     },
+    onError: () => toast.error("Failed to log expense"),
   });
 }
 

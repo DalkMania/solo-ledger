@@ -5,6 +5,7 @@ import { createRootRouteWithContext, HeadContent, Outlet, Scripts } from "@tanst
 
 import { Footer } from "@/components/layout/footer";
 import { Header } from "@/components/layout/header";
+import { Toaster } from "@/components/ui/sonner";
 import appCss from "@/styles/app.css?url";
 
 export type RouterContext = {
@@ -49,6 +50,7 @@ function RootLayout() {
         <Outlet />
       </main>
       <Footer />
+      <Toaster position="bottom-right" />
     </>
   );
 }
