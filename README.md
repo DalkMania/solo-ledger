@@ -2,14 +2,16 @@
 
 **A lightweight, local-first 1099 freelance invoicing and tax-reserve ledger with automated Google Docs PDF generation.**
 
-SoloLedger is built for independent contractors who want instant visibility into **billed vs. collected (cash-basis) 1099 income**, **IRS Form 1040-ES quarterly tax set-asides**, and **one-click invoice PDF generation** using customizable Google Docs templates—without the overhead of bloated SaaS tools or heavy Chromium desktop wrappers.
+SoloLedger is built for independent contractors who want instant visibility into **billed vs. collected (cash-basis) 1099 income**, **deductible Schedule C work expenses**, **IRS Form 1040-ES quarterly tax set-asides**, and **one-click invoice PDF generation** using customizable Google Docs templates—without the overhead of bloated SaaS tools or heavy Chromium desktop wrappers.
 
 ---
 
 ## Key Features
 
-- **1099 Cash-Basis Tax & Income Dashboard:** Tracks total billed, collected gross income (recognized by `paidDate`), safe-to-spend net earnings, and automated tax reserves (`basis points` precision), visualized with **Recharts** and grouped into **IRS 1040-ES quarterly windows** (`Q1`–`Q4`) with an active deadline countdown banner and client revenue share breakdown.
-- **Hourly & Flat-Rate Invoicing:** Supports both hourly and flat-rate billing at the client and line-item level with client default auto-fill, automatic `dueDate` calculation (`issueDate + 10 days`), sequential `INV-YYYY-NNNN` numbering, and `shadcn/ui` slide-over drawers + sortable/filterable **TanStack DataTables**.
+- **1099 Cash-Basis Tax & Income Dashboard:** Tracks total billed, collected gross income (recognized by `paidDate`), deductible Schedule C expenses, net taxable profit, safe-to-spend net earnings, and automated tax reserves (`basis points` precision), visualized with **Recharts** and grouped into **IRS 1040-ES quarterly windows** (`Q1`–`Q4`) with active deadline and overdue invoice alerts.
+- **Hourly & Flat-Rate Invoicing with Overdue Tracking:** Supports both hourly and flat-rate billing at the client and line-item level with client/settings default auto-fill, dynamic overdue status calculation (`dueDate < today`), sequential `INV-YYYY-NNNN` numbering, and `shadcn/ui` slide-over drawers + sortable/filterable **TanStack DataTables**.
+- **Schedule C Expense & Deduction Tracking:** Logs deductible business expenses with integer-cent amounts and `basis points` business-use percentages (`100%` software/hosting, partial-use equipment/meals), automatically lowering net profit and Form 1040-ES quarterly tax reserves.
+- **Configurable Sender Profile & Defaults:** Stores your business/sender details, address, payment instructions, default tax reserve rate, and payment terms in SQLite so generated invoices stay self-contained without hardcoded template text.
 - **Google Docs Template -> Local PDF Pipeline:** Populates a styled Google Docs invoice template via the Google Docs & Drive APIs, exports a single-page PDF to local disk, streams it directly in the browser, and restores template placeholders using recursive structural document coordinates.
 - **End-to-End Type Safety without Codegen:** Single-source-of-truth **Drizzle ORM** + **Zod** schemas in `@solo-ledger/shared` power **OpenAPI 3.1** validation, interactive **Scalar** API documentation, `react-hook-form` validation, and a typed **Hono RPC** client (`@solo-ledger/api-client`) prefetched via **TanStack Start** & **TanStack Query** SSR loaders.
 
@@ -53,7 +55,7 @@ solo-ledger/
 │   ├── api-client/          # Typed Hono RPC client wrapper (hc<AppType>)
 │   ├── env/                 # Centralized Zod environment validation (@solo-ledger/env/api & /web)
 │   ├── eslint-config/       # Shared ESLint flat configuration
-│   └── shared/              # Pure domain math (cents/bps, IRS quarters) & shared Zod schemas
+│   └── shared/              # Pure domain math (cents/bps, IRS quarters, overdue logic) & shared Zod schemas
 ├── docs/
 │   └── adr/                 # Architecture Decision Records (001–003)
 └── .github/workflows/       # Automated CI checks (lint, typecheck, test, build)
@@ -94,16 +96,17 @@ PORT=8787
 LOG_LEVEL=info
 DATABASE_URL=file:local.db
 INVOICES_OUTPUT_DIR=./generated-invoices
-GOOGLE_SERVICE_ACCOUNT_KEY_PATH=./service-account.json
+GOOGLE_SERVICE_ACCOUNT_KEY_PATH=../../service-account.json
 GOOGLE_TEMPLATE_DOC_ID=your-google-doc-template-id
 API_URL=http://localhost:8787
 ```
 
-Place your Service Account JSON key at `apps/api/service-account.json` and share your Google Doc invoice template with the Service Account's `client_email` as **Editor**.
+Place your Service Account JSON key at `service-account.json` in the repository root and share your Google Doc invoice template with the Service Account's `client_email` as **Editor**.
 
 #### Supported Google Doc Template Placeholders
 
 - **Header / Metadata:** `{{INVOICE_NUMBER}}`, `{{ISSUE_DATE}}`, `{{DUE_DATE}}`
+- **Sender Details (from Settings):** `{{SENDER_NAME}}`, `{{SENDER_COMPANY}}`, `{{SENDER_EMAIL}}`, `{{SENDER_PHONE}}`, `{{SENDER_TAX_ID}}`, `{{SENDER_ADDRESS}}`, `{{SENDER_CITY}}`, `{{SENDER_STATE}}`, `{{SENDER_ZIP}}`, `{{PAYMENT_INSTRUCTIONS}}`
 - **Client Details:** `{{CLIENT_NAME}}`, `{{CLIENT_COMPANY}}`, `{{CLIENT_EMAIL}}`, `{{CLIENT_ADDRESS}}`, `{{CLIENT_CITY}}`, `{{CLIENT_STATE}}`, `{{CLIENT_ZIP}}`
 - **Line Items (Rows 1–5):** `{{ITEM_1_TITLE}}`, `{{ITEM_1_QTY}}`, `{{ITEM_1_PRICE}}`, `{{ITEM_1_AMOUNT}}` (through `ITEM_5_*`)
 - **Totals:** `{{SUBTOTAL}}`, `{{TOTAL}}`
@@ -140,9 +143,9 @@ pnpm dev
 
 ## Roadmap
 
+- [x] **Expense & Deduction Tracking:** Track deductible 1099 business expenses to calculate net taxable Schedule C profit
+- [x] **User Settings & Dynamic Overdue Tracking:** Configurable sender profile/defaults and automatic overdue invoice alerts
 - [ ] **Cloud Deployment & Auth:** Connect to remote **Turso** database and add **Better Auth** single-user authentication
-- [ ] **Expense & Deduction Tracking:** Track deductible 1099 business expenses to calculate net taxable Schedule C profit
-- [ ] **Multi-Page Line-Item Overflow:** Dynamically clone template table rows when invoices exceed 5 line items
 
 ---
 
