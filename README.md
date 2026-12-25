@@ -14,6 +14,7 @@ SoloLedger is built for independent contractors who want instant visibility into
 - **Configurable Sender Profile & Defaults:** Stores your business/sender details, address, payment instructions, default tax reserve rate, and payment terms in SQLite so generated invoices stay self-contained without hardcoded template text.
 - **Google Docs Template -> Local PDF Pipeline:** Populates a styled Google Docs invoice template via the Google Docs & Drive APIs, exports a single-page PDF to local disk, streams it directly in the browser, and restores template placeholders using recursive structural document coordinates.
 - **End-to-End Type Safety without Codegen:** Single-source-of-truth **Drizzle ORM** + **Zod** schemas in `@solo-ledger/shared` power **OpenAPI 3.1** validation, interactive **Scalar** API documentation, `react-hook-form` validation, and a typed **Hono RPC** client (`@solo-ledger/api-client`) prefetched via **TanStack Start** & **TanStack Query** SSR loaders.
+- **Single-Owner Authentication** (Better Auth + Drizzle SQLite session cookies + OWNER_EMAIL registration lock).
 
 ---
 
@@ -70,6 +71,7 @@ Key design trade-offs are documented in [`docs/adr/`](./docs/adr/):
 1. **[ADR 001 — Local-First Web Architecture over Electron or Next.js](./docs/adr/001-local-first-web-architecture.md):** Why a decoupled Hono API + TanStack Start web app beats bundling a 150MB Chromium wrapper while remaining cloud-ready.
 2. **[ADR 002 — Integer-Cent Currency, Basis-Point Tax Rates, and Cash-Basis 1099 Math](./docs/adr/002-integer-cents-and-cash-basis-1099-math.md):** Why money is stored in integer cents, tax rates in basis points, and 1099 income is recognized strictly by `paidDate` across IRS 1040-ES periods.
 3. **[ADR 003 — In-Place Google Docs Template Population with Structural Coordinate Restoration](./docs/adr/003-google-docs-template-snapshot-pipeline.md):** How editing a shared template in place and restoring via recursive structural coordinates avoids Google Service Account `0 GB` storage quota limits and value-collision bugs.
+4. **[ADR 004 — Self-Hosted Single-Owner Auth with Better Auth](./docs/adr/004-single-owner-better-auth.md):** Why embedding Better Auth directly into the Hono API with a Drizzle SQLite adapter and an `OWNER_EMAIL` registration hook protects SSR routes and endpoints without external auth fees or third-party SaaS dependencies.
 
 ---
 
@@ -99,6 +101,10 @@ INVOICES_OUTPUT_DIR=./generated-invoices
 GOOGLE_SERVICE_ACCOUNT_KEY_PATH=../../service-account.json
 GOOGLE_TEMPLATE_DOC_ID=your-google-doc-template-id
 API_URL=http://localhost:8787
+BETTER_AUTH_SECRET=replace-with-a-random-32-plus-character-secret
+BETTER_AUTH_URL=http://localhost:8787
+WEB_ORIGIN=http://localhost:3000
+OWNER_EMAIL=your email
 ```
 
 Place your Service Account JSON key at `service-account.json` in the repository root and share your Google Doc invoice template with the Service Account's `client_email` as **Editor**.
@@ -145,7 +151,8 @@ pnpm dev
 
 - [x] **Expense & Deduction Tracking:** Track deductible 1099 business expenses to calculate net taxable Schedule C profit
 - [x] **User Settings & Dynamic Overdue Tracking:** Configurable sender profile/defaults and automatic overdue invoice alerts
-- [ ] **Cloud Deployment & Auth:** Connect to remote **Turso** database and add **Better Auth** single-user authentication
+- [x] **Auth:** Add **Better Auth** single-user authentication
+- [ ] **Cloud Deployment:** Connect to remote **Turso** database
 
 ---
 
