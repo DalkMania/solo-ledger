@@ -31,6 +31,12 @@ export function Header() {
           >
             Clients
           </Link>
+          <Link
+            to="/settings"
+            className="rounded-md px-3 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground [&.active]:bg-emerald-500/10 [&.active]:text-emerald-400"
+          >
+            Settings
+          </Link>
         </nav>
       </Container>
     </header>

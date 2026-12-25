@@ -11,6 +11,18 @@ export type InvoiceDocumentPayload = {
   invoiceNumber: string;
   issueDate: string;
   dueDate: string;
+  // Sender (from Settings)
+  senderName: string;
+  senderCompany: string | null;
+  senderEmail: string;
+  senderPhone: string | null;
+  senderTaxId: string | null;
+  senderAddressLine1: string | null;
+  senderCity: string | null;
+  senderState: string | null;
+  senderZip: string | null;
+  paymentInstructions: string | null;
+  // Client
   clientName: string;
   clientCompany: string | null;
   clientEmail: string;
@@ -18,6 +30,7 @@ export type InvoiceDocumentPayload = {
   clientCity: string | null;
   clientState: string | null;
   clientZip: string | null;
+  // Line Items & Totals
   lineItems: InvoiceLineItemDocumentPayload[];
   subtotalFormatted: string;
   totalFormatted: string;

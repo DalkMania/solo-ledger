@@ -6,12 +6,13 @@ import type { AppServices } from "./lib/create-app.js";
 import { createApp } from "./lib/create-app.js";
 import clientsRouter from "./routes/clients/clients.index.js";
 import invoicesRouter from "./routes/invoices/invoices.index.js";
+import settingsRouter from "./routes/settings/settings.index.js";
 import statsRouter from "./routes/stats/stats.index.js";
 
 export function buildApp(db: Database, services: AppServices) {
   const app = createApp(db, services);
 
-  const routes = app.basePath("/api").route("/", clientsRouter).route("/", invoicesRouter).route("/", statsRouter);
+  const routes = app.basePath("/api").route("/", clientsRouter).route("/", invoicesRouter).route("/", statsRouter).route("/", settingsRouter);
 
   const openApiConfig = {
     openapi: "3.1.0",

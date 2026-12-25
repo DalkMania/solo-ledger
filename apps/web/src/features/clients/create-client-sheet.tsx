@@ -3,7 +3,7 @@ import type { ClientFormValues } from "@solo-ledger/shared";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { clientFormSchema } from "@solo-ledger/shared";
 import { Plus } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 
 import { Button } from "@/components/ui/button";
@@ -11,10 +11,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import { useCreateClientMutation } from "@/lib/queries";
+import { useCreateClientMutation, useSettingsQuery } from "@/lib/queries";
 
 export function CreateClientSheet() {
   const [open, setOpen] = useState(false);
+  const { data: settings } = useSettingsQuery();
+  const defaultTermsDays = settings?.defaultPaymentTermsDays ?? 10;
 
   const {
     register,
@@ -22,7 +24,8 @@ export function CreateClientSheet() {
     handleSubmit,
     watch,
     reset,
-    formState: { errors },
+    setValue,
+    formState: { errors, dirtyFields },
   } = useForm<ClientFormValues>({
     resolver: zodResolver(clientFormSchema),
     defaultValues: {
@@ -35,9 +38,15 @@ export function CreateClientSheet() {
       postalCode: "",
       billingType: "hourly",
       rateDollars: 150,
-      paymentTermsDays: 10,
+      paymentTermsDays: defaultTermsDays,
     },
   });
+
+  useEffect(() => {
+    if (!dirtyFields.paymentTermsDays) {
+      setValue("paymentTermsDays", defaultTermsDays);
+    }
+  }, [defaultTermsDays, dirtyFields.paymentTermsDays, setValue]);
 
   const billingType = watch("billingType");
 

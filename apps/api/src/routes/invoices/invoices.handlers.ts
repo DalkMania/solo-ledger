@@ -13,7 +13,7 @@ import type {
   UpdateInvoiceStatusRoute,
 } from "./invoices.routes.js";
 
-import { clients, invoiceLineItems, invoices } from "../../db/schema";
+import { clients, invoiceLineItems, invoices, settings } from "../../db/schema";
 import { formatCurrency } from "../../lib/format";
 
 export const list: RouteHandler<ListInvoicesRoute, AppBindings> = async (c) => {
@@ -39,6 +39,10 @@ export const create: RouteHandler<CreateInvoiceRoute, AppBindings> = async (c) =
   const db = c.get("db");
   const payload = c.req.valid("json");
 
+  const userSettings = await db.query.settings.findFirst({
+    where: eq(settings.id, "default"),
+  });
+
   const clientExists = await db.query.clients.findFirst({
     where: eq(clients.id, payload.clientId),
   });
@@ -47,7 +51,7 @@ export const create: RouteHandler<CreateInvoiceRoute, AppBindings> = async (c) =
     return c.json({ message: "Client not found" }, HttpStatusCodes.NOT_FOUND);
   }
 
-  const taxRateBps = payload.taxRateBps ?? 3000;
+  const taxRateBps = payload.taxRateBps ?? userSettings?.defaultTaxRateBps ?? 3000;
 
   const computedItems = payload.lineItems.map((item, idx) => {
     const billingType = item.billingType ?? "hourly";
@@ -204,10 +208,24 @@ export const generatePdf: RouteHandler<GeneratePdfRoute, AppBindings> = async (c
     return c.json({ message: "Invoice not found" }, HttpStatusCodes.NOT_FOUND);
   }
 
+  const userSettings = await db.query.settings.findFirst({
+    where: eq(settings.id, "default"),
+  });
+
   const { googleDocId, pdfBuffer } = await documentGenerator.generateInvoicePdf({
     invoiceNumber: invoice.invoiceNumber,
     issueDate: invoice.issueDate,
     dueDate: invoice.dueDate,
+    senderName: userSettings?.fullName ?? "",
+    senderCompany: userSettings?.company ?? null,
+    senderEmail: userSettings?.email ?? "",
+    senderPhone: userSettings?.phone ?? null,
+    senderTaxId: userSettings?.taxId ?? null,
+    senderAddressLine1: userSettings?.addressLine1 ?? null,
+    senderCity: userSettings?.city ?? null,
+    senderState: userSettings?.state ?? null,
+    senderZip: userSettings?.postalCode ?? null,
+    paymentInstructions: userSettings?.paymentInstructions ?? null,
     clientName: invoice.client.name,
     clientCompany: invoice.client.company,
     clientEmail: invoice.client.email,

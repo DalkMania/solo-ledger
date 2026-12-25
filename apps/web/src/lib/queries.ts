@@ -5,6 +5,7 @@ import { api } from "./api";
 export const queryKeys = {
   clients: ["clients"] as const,
   invoices: ["invoices"] as const,
+  settings: ["settings"] as const,
   stats: (year: number) => ["stats", year] as const,
 };
 
@@ -36,6 +37,19 @@ export function invoicesQueryOptions() {
   });
 }
 
+export function settingsQueryOptions() {
+  return queryOptions({
+    queryKey: queryKeys.settings,
+    queryFn: async () => {
+      const res = await api.api.settings.$get();
+      if (!res.ok) {
+        throw new Error("Failed to fetch settings");
+      }
+      return res.json();
+    },
+  });
+}
+
 export function statsQueryOptions(year: number) {
   return queryOptions({
     queryKey: queryKeys.stats(year),
@@ -61,6 +75,10 @@ export function useClientsQuery() {
 
 export function useInvoicesQuery() {
   return useQuery(invoicesQueryOptions());
+}
+
+export function useSettingsQuery() {
+  return useQuery(settingsQueryOptions());
 }
 
 export function useStatsQuery(year: number) {
@@ -157,6 +175,26 @@ export function useGenerateInvoicePdfMutation() {
   });
 }
 
+export type UpdateSettingsInput = Parameters<typeof api.api.settings.$patch>[0]["json"];
+
+export function useUpdateSettingsMutation(onSuccessCallback?: () => void) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (json: UpdateSettingsInput) => {
+      const res = await api.api.settings.$patch({ json });
+      if (!res.ok) {
+        throw new Error("Failed to update settings");
+      }
+      return res.json();
+    },
+    onSuccess: (updated) => {
+      onSuccessCallback?.();
+      queryClient.setQueryData(queryKeys.settings, updated);
+    },
+  });
+}
+
 export type ClientListItem = Awaited<
   ReturnType<NonNullable<ReturnType<typeof clientsQueryOptions>["queryFn"]>>
 >[number];
@@ -164,3 +202,7 @@ export type ClientListItem = Awaited<
 export type InvoiceListItem = Awaited<
   ReturnType<NonNullable<ReturnType<typeof invoicesQueryOptions>["queryFn"]>>
 >[number];
+
+export type UserSettings = Awaited<
+  ReturnType<NonNullable<ReturnType<typeof settingsQueryOptions>["queryFn"]>>
+>;

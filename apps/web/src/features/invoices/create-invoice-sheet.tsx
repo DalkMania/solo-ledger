@@ -12,7 +12,12 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { formatCurrency } from "@/lib/format";
-import { useClientsQuery, useCreateInvoiceMutation, useInvoicesQuery } from "@/lib/queries";
+import {
+  useClientsQuery,
+  useCreateInvoiceMutation,
+  useInvoicesQuery,
+  useSettingsQuery,
+} from "@/lib/queries";
 
 function getNextInvoiceNumber(invoices: Array<{ invoiceNumber: string }>, year: string): string {
   const prefix = `INV-${year}-`;
@@ -36,6 +41,12 @@ export function CreateInvoiceSheet() {
 
   const { data: clients = [] } = useClientsQuery();
   const { data: invoices = [] } = useInvoicesQuery();
+  const { data: settings } = useSettingsQuery();
+
+  const defaultTaxPercent = settings
+    ? settings.defaultTaxRateBps / 100
+    : 30;
+  const defaultTermsDays = settings?.defaultPaymentTermsDays ?? 10;
 
   const nextInvoiceNumber = useMemo(
     () => getNextInvoiceNumber(invoices, initialToday.slice(0, 4)),
@@ -56,8 +67,8 @@ export function CreateInvoiceSheet() {
       clientId: "",
       invoiceNumber: nextInvoiceNumber,
       issueDate: initialToday,
-      dueDate: addDaysToIsoDate(initialToday, 10),
-      taxRatePercent: 30,
+      dueDate: addDaysToIsoDate(initialToday, defaultTermsDays),
+      taxRatePercent: defaultTaxPercent,
       lineItems: [
         {
           billingType: "hourly",
@@ -69,19 +80,44 @@ export function CreateInvoiceSheet() {
     },
   });
 
+  const watchedItems = watch("lineItems");
+  const watchedTaxPercent = watch("taxRatePercent");
+  const selectedClientId = watch("clientId");
+  const selectedClient = clients.find(c => c.id === selectedClientId);
+  const activeTermsDays = selectedClient?.paymentTermsDays ?? defaultTermsDays;
+
   useEffect(() => {
     if (!dirtyFields.invoiceNumber) {
       setValue("invoiceNumber", nextInvoiceNumber);
     }
   }, [nextInvoiceNumber, dirtyFields.invoiceNumber, setValue]);
 
+  useEffect(() => {
+    if (!dirtyFields.taxRatePercent) {
+      setValue("taxRatePercent", defaultTaxPercent);
+    }
+  }, [defaultTaxPercent, dirtyFields.taxRatePercent, setValue]);
+
+  useEffect(() => {
+    if (!dirtyFields.dueDate && !selectedClient) {
+      setValue("dueDate", addDaysToIsoDate(watch("issueDate") || initialToday, defaultTermsDays));
+    }
+  }, [
+    defaultTermsDays,
+    dirtyFields.dueDate,
+    initialToday,
+    selectedClient,
+    setValue,
+    watch,
+  ]);
+
   const createInvoice = useCreateInvoiceMutation(() => {
     reset({
       clientId: "",
       invoiceNumber: nextInvoiceNumber,
       issueDate: initialToday,
-      dueDate: addDaysToIsoDate(initialToday, 10),
-      taxRatePercent: 30,
+      dueDate: addDaysToIsoDate(initialToday, defaultTermsDays),
+      taxRatePercent: defaultTaxPercent,
       lineItems: [
         {
           billingType: "hourly",
@@ -98,11 +134,6 @@ export function CreateInvoiceSheet() {
     control,
     name: "lineItems",
   });
-
-  const watchedItems = watch("lineItems");
-  const watchedTaxPercent = watch("taxRatePercent");
-  const selectedClientId = watch("clientId");
-  const selectedClient = clients.find(c => c.id === selectedClientId);
 
   const centItems = (watchedItems ?? []).map(item => ({
     billingType: item.billingType,
@@ -170,11 +201,16 @@ export function CreateInvoiceSheet() {
                         return;
                       field.onChange(nextClientId);
                       const match = clients.find(c => c.id === nextClientId);
-                      if (match && fields.length > 0) {
-                        setValue("lineItems.0.billingType", match.billingType);
-                        setValue("lineItems.0.unitPriceDollars", match.defaultRateCents / 100);
-                        if (match.billingType === "flat") {
-                          setValue("lineItems.0.quantity", 1);
+                      if (match) {
+                        const clientTerms = match.paymentTermsDays ?? defaultTermsDays;
+                        setValue("dueDate", addDaysToIsoDate(watch("issueDate") || initialToday, clientTerms));
+
+                        if (fields.length > 0) {
+                          setValue("lineItems.0.billingType", match.billingType);
+                          setValue("lineItems.0.unitPriceDollars", match.defaultRateCents / 100);
+                          if (match.billingType === "flat") {
+                            setValue("lineItems.0.quantity", 1);
+                          }
                         }
                       }
                     }}
@@ -212,7 +248,7 @@ export function CreateInvoiceSheet() {
                   onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
                     const nextDate = e.target.value;
                     if (nextDate) {
-                      setValue("dueDate", addDaysToIsoDate(nextDate, 10));
+                      setValue("dueDate", addDaysToIsoDate(nextDate, activeTermsDays));
                     }
                   },
                 })}
@@ -220,7 +256,12 @@ export function CreateInvoiceSheet() {
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="dueDate">Due Date (+10d)</Label>
+              <Label htmlFor="dueDate">
+                Due Date (+
+                {activeTermsDays}
+                d)
+              </Label>
+
               <Input id="dueDate" type="date" {...register("dueDate")} />
             </div>
 
