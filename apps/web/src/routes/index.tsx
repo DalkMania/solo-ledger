@@ -1,6 +1,6 @@
 import { isInvoiceOverdue } from "@solo-ledger/shared";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { AlertTriangle, DollarSign, Landmark, Receipt, ShieldCheck } from "lucide-react";
+import { AlertTriangle, CreditCard, DollarSign, Landmark, Receipt, ShieldCheck } from "lucide-react";
 import { useMemo } from "react";
 
 import type { ClientRevenueEntry } from "@/features/dashboard/client-revenue-card";
@@ -98,8 +98,8 @@ function DashboardPage() {
   const activeQuarterBucket = data.irsQuarters.find(q => q.quarter === nextDeadline.quarter);
 
   const effectiveReserveRate
-    = data.summary.totalCollectedCents > 0
-      ? Math.round((data.summary.taxReserveCents / data.summary.totalCollectedCents) * 1000) / 10
+    = data.summary.netProfitCents > 0
+      ? Math.round((data.summary.taxReserveCents / data.summary.netProfitCents) * 1000) / 10
       : 0;
 
   return (
@@ -188,7 +188,8 @@ function DashboardPage() {
         )}
 
         {/* KPI Summary Cards */}
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
           <KpiCard
             label="Total Billed"
             value={formatCurrency(data.summary.totalBilledCents)}
@@ -198,15 +199,22 @@ function DashboardPage() {
           <KpiCard
             label="Collected (1099 Gross)"
             value={formatCurrency(data.summary.totalCollectedCents)}
-            sublabel="Recognized by paid date"
+            sublabel={`Net profit: ${formatCurrency(data.summary.netProfitCents)}`}
             icon={<DollarSign className="h-4 w-4 text-muted-foreground" />}
+          />
+          <KpiCard
+            label="Deductible Expenses"
+            value={formatCurrency(data.summary.totalDeductibleExpensesCents)}
+            sublabel="Schedule C business write-offs"
+            valueClassName="text-sky-400"
+            icon={<CreditCard className="h-4 w-4 text-sky-400" />}
           />
           <KpiCard
             label="Tax Set-Aside Reserve"
             value={formatCurrency(data.summary.taxReserveCents)}
             sublabel={
               effectiveReserveRate > 0
-                ? `${effectiveReserveRate}% effective reserve rate`
+                ? `${effectiveReserveRate}% of net profit`
                 : "Earmarked for 1040-ES"
             }
             valueClassName="text-amber-400"
@@ -215,7 +223,7 @@ function DashboardPage() {
           <KpiCard
             label="Safe to Spend (Net)"
             value={formatCurrency(data.summary.safeToSpendCents)}
-            sublabel="Collected minus tax reserve"
+            sublabel="Collected minus expenses & tax"
             valueClassName="text-emerald-400"
             icon={<ShieldCheck className="h-4 w-4 text-emerald-400" />}
           />

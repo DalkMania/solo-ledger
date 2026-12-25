@@ -62,3 +62,43 @@ export function getEffectiveInvoiceStatus(
     daysOverdue: 0,
   };
 }
+
+export const EXPENSE_CATEGORIES = [
+  "software",
+  "hosting_cloud",
+  "equipment",
+  "home_office",
+  "education",
+  "professional_services",
+  "travel_meals",
+  "other",
+] as const;
+
+export const EXPENSE_CATEGORY_LABELS: Record<ExpenseCategory, string> = {
+  software: "Software & SaaS",
+  hosting_cloud: "Hosting & Cloud",
+  equipment: "Hardware & Equipment",
+  home_office: "Home Office",
+  education: "Books & Education",
+  professional_services: "Legal & Accounting",
+  travel_meals: "Travel & Meals",
+  other: "Other Business",
+};
+
+export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number];
+
+export function calculateDeductibleCents(amountCents: number, businessUseBps: number): number {
+  return Math.round((amountCents * businessUseBps) / 10_000);
+}
+
+export const expenseFormSchema = z.object({
+  vendor: z.string().min(1, "Vendor or merchant is required"),
+  description: z.string().min(1, "Description is required"),
+  category: z.enum(EXPENSE_CATEGORIES),
+  expenseDate: z.string().min(1, "Expense date is required"),
+  amountDollars: z.number().positive("Amount must be greater than 0"),
+  businessUsePercent: z.number().min(1).max(100),
+  notes: z.string().optional(),
+});
+
+export type ExpenseFormValues = z.infer<typeof expenseFormSchema>;

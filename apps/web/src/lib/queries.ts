@@ -6,6 +6,7 @@ export const queryKeys = {
   clients: ["clients"] as const,
   invoices: ["invoices"] as const,
   settings: ["settings"] as const,
+  expenses: ["expenses"] as const,
   stats: (year: number) => ["stats", year] as const,
 };
 
@@ -206,3 +207,68 @@ export type InvoiceListItem = Awaited<
 export type UserSettings = Awaited<
   ReturnType<NonNullable<ReturnType<typeof settingsQueryOptions>["queryFn"]>>
 >;
+
+export function expensesQueryOptions() {
+  return queryOptions({
+    queryKey: queryKeys.expenses,
+    queryFn: async () => {
+      const res = await api.api.expenses.$get();
+      if (!res.ok) {
+        throw new Error("Failed to fetch expenses");
+      }
+      return res.json();
+    },
+  });
+}
+
+export function useExpensesQuery() {
+  return useQuery(expensesQueryOptions());
+}
+
+export type CreateExpenseInput = Parameters<typeof api.api.expenses.$post>[0]["json"];
+
+export function useCreateExpenseMutation(onSuccessCallback?: () => void) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (json: CreateExpenseInput) => {
+      const res = await api.api.expenses.$post({ json });
+      if (!res.ok) {
+        throw new Error("Failed to create expense");
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      onSuccessCallback?.();
+      void queryClient.invalidateQueries({ queryKey: queryKeys.expenses });
+      void queryClient.invalidateQueries({
+        queryKey: ["stats"],
+      });
+    },
+  });
+}
+
+export function useDeleteExpenseMutation() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const res = await api.api.expenses[":id"].$delete({
+        param: { id },
+      });
+      if (!res.ok) {
+        throw new Error("Failed to delete expense");
+      }
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.expenses });
+      void queryClient.invalidateQueries({
+        queryKey: ["stats"],
+      });
+    },
+  });
+}
+
+export type ExpenseListItem = Awaited<
+  ReturnType<NonNullable<ReturnType<typeof expensesQueryOptions>["queryFn"]>>
+>[number];
