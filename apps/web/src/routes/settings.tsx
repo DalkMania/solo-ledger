@@ -3,7 +3,9 @@ import type { SubmitEvent } from "react";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
+import { toast } from "sonner";
 
+import { Container } from "@/components/layout/container";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { settingsQueryOptions, useUpdateSettingsMutation } from "@/lib/queries";
@@ -71,18 +73,18 @@ function SettingsPage() {
       },
       {
         onSuccess: () => {
-          // toast.success("Settings saved");
+          toast.success("Settings saved");
         },
         onError: () => {
-          // toast.error("Failed to save settings");
+          toast.error("Failed to save settings");
         },
       },
     );
   }
 
   return (
-    <div className="mx-auto max-w-2xl space-y-8">
-      <div>
+    <Container>
+      <div className="pb-8">
         <h1 className="text-2xl font-bold tracking-tight">Settings</h1>
         <p className="text-sm text-muted-foreground">
           Sender profile stamped onto generated invoices and default 1099 tax reserve settings
@@ -243,6 +245,6 @@ function SettingsPage() {
           </Button>
         </div>
       </form>
-    </div>
+    </Container>
   );
 }

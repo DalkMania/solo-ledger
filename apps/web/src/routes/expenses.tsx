@@ -6,6 +6,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 
+import { Container } from "@/components/layout/container";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -47,8 +48,8 @@ function ExpensesPage() {
   }, [filteredExpenses]);
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
+    <Container>
+      <div className="flex flex-wrap items-center justify-between gap-4 mb-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Work Expenses</h1>
           <p className="text-sm text-muted-foreground">
@@ -61,7 +62,7 @@ function ExpensesPage() {
 
       {/* Category Filter Pills + Summary */}
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-wrap gap-1.5 mb-3">
           <Button
             type="button"
             size="sm"
@@ -177,6 +178,6 @@ function ExpensesPage() {
           </tbody>
         </table>
       </div>
-    </div>
+    </Container>
   );
 }
