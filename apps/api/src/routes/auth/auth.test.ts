@@ -90,4 +90,29 @@ describe("better Auth & Route Protection", () => {
     });
     expect(afterSignOutRes.status).toBe(401);
   });
+
+  it("reports setup-status as initialized only after the owner account is created", async () => {
+    const beforeRes = await app.request("/api/auth/setup-status");
+    expect(beforeRes.status).toBe(200);
+    expect(await beforeRes.json()).toEqual({ initialized: false });
+
+    const ownerEmail = env.OWNER_EMAIL ?? "owner@sololedger.test";
+    const signUpRes = await app.request("/api/auth/sign-up/email", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Origin": env.WEB_ORIGIN,
+      },
+      body: JSON.stringify({
+        name: "Niklas Dahlqvist",
+        email: ownerEmail,
+        password: "SuperSecurePassword123!",
+      }),
+    });
+    expect(signUpRes.status).toBe(200);
+
+    const afterRes = await app.request("/api/auth/setup-status");
+    expect(afterRes.status).toBe(200);
+    expect(await afterRes.json()).toEqual({ initialized: true });
+  });
 });
