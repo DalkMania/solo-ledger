@@ -14,6 +14,7 @@ import type {
 } from "./invoices.routes.js";
 
 import { clients, invoiceLineItems, invoices } from "../../db/schema";
+import { formatCurrency } from "../../lib/format";
 
 export const list: RouteHandler<ListInvoicesRoute, AppBindings> = async (c) => {
   const db = c.get("db");
@@ -182,8 +183,6 @@ export const updateStatus: RouteHandler<UpdateInvoiceStatusRoute, AppBindings> =
   return c.json(fullInvoice, HttpStatusCodes.OK);
 };
 
-const formatUsd = (cents: number) => `$${(cents / 100).toFixed(2)}`;
-
 export const generatePdf: RouteHandler<GeneratePdfRoute, AppBindings> = async (c) => {
   const db = c.get("db");
   const { documentGenerator, pdfStorage } = c.get("services");
@@ -219,11 +218,11 @@ export const generatePdf: RouteHandler<GeneratePdfRoute, AppBindings> = async (c
     lineItems: invoice.lineItems.map(item => ({
       title: item.description,
       quantity: String(item.quantity),
-      unitPriceFormatted: formatUsd(item.unitPriceCents),
-      amountFormatted: formatUsd(item.lineTotalCents),
+      unitPriceFormatted: formatCurrency(item.unitPriceCents),
+      amountFormatted: formatCurrency(item.lineTotalCents),
     })),
-    subtotalFormatted: formatUsd(invoice.subtotalCents),
-    totalFormatted: formatUsd(invoice.subtotalCents),
+    subtotalFormatted: formatCurrency(invoice.subtotalCents),
+    totalFormatted: formatCurrency(invoice.subtotalCents),
   });
 
   const localPdfPath = await pdfStorage.savePdf(`${invoice.invoiceNumber}.pdf`, pdfBuffer);

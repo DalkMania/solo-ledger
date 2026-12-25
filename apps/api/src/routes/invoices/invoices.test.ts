@@ -131,7 +131,7 @@ describe("invoices & 1099 Stats API", () => {
         title: "System Architecture",
         quantity: "5",
         unitPriceFormatted: "$200.00",
-        amountFormatted: "$1000.00",
+        amountFormatted: "$1,000.00",
       },
     ]);
     expect(services.pdfStorage.savedFiles.has("INV-2026-002.pdf")).toBe(true);
