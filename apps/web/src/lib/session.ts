@@ -34,3 +34,13 @@ export const getServerSession = createServerFn({ method: "GET" }).handler(
     return data?.user ? data : null;
   },
 );
+
+export const getAuthSetupStatus = createServerFn({ method: "GET" }).handler(
+  async (): Promise<{ initialized: boolean }> => {
+    const res = await fetch(`${getWebServerEnv().API_URL}/api/auth/setup-status`);
+    if (!res.ok) {
+      return { initialized: true };
+    }
+    return (await res.json()) as { initialized: boolean };
+  },
+);

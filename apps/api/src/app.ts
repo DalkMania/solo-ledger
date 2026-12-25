@@ -44,6 +44,14 @@ export function buildApp(db: Database, services: AppServices, options?: BuildApp
 
   // Better Auth handler (/api/auth/sign-in, /api/auth/sign-up, /api/auth/get-session, etc.)
   app.on(["POST", "GET"], "/api/auth/*", c => auth.handler(c.req.raw));
+  app.get("/api/auth/setup-status", async (c) => {
+    const existingUser = await db.query.user.findFirst({
+      columns: { id: true },
+    });
+    return c.json({
+      initialized: Boolean(existingUser),
+    });
+  });
 
   // Protect business endpoints behind Better Auth session
   if (requireAuth) {

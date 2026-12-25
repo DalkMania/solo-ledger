@@ -9,8 +9,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { signIn, signUp } from "@/lib/auth-client";
+import { getAuthSetupStatus } from "@/lib/session";
 
 export const Route = createFileRoute("/login")({
+  loader: () => getAuthSetupStatus(),
   head: () => ({
     meta: [
       { title: "Sign In | SoloLedger" },
@@ -20,6 +22,7 @@ export const Route = createFileRoute("/login")({
 });
 
 function LoginPage() {
+  const { initialized } = Route.useLoaderData();
   const router = useRouter();
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [name, setName] = useState("");
@@ -125,19 +128,21 @@ function LoginPage() {
           </Button>
         </form>
 
-        <div className="border-t pt-4 text-center">
-          <button
-            type="button"
-            onClick={() => setMode(mode === "signin"
-              ? "signup"
-              : "signin")}
-            className="text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
-          >
-            {mode === "signin"
-              ? "First time here? Initialize owner account"
-              : "Already initialized? Sign in"}
-          </button>
-        </div>
+        {!initialized && (
+          <div className="border-t pt-4 text-center">
+            <button
+              type="button"
+              onClick={() => setMode(mode === "signin"
+                ? "signup"
+                : "signin")}
+              className="text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+            >
+              {mode === "signin"
+                ? "First time here? Initialize owner account"
+                : "Already initialized? Sign in"}
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );
