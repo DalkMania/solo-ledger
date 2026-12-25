@@ -1,5 +1,6 @@
 import type { ColumnDef } from "@tanstack/react-table";
 
+import { getEffectiveInvoiceStatus } from "@solo-ledger/shared";
 import { ArrowUpDown, FileText, Loader2 } from "lucide-react";
 
 import type { InvoiceListItem } from "@/lib/queries";
@@ -64,7 +65,17 @@ export function getInvoiceColumns({
     {
       accessorKey: "dueDate",
       header: "Due",
-      cell: ({ row }) => <span className="tabular-nums text-muted-foreground">{row.original.dueDate}</span>,
+      cell: ({ row }) => {
+        const { status } = getEffectiveInvoiceStatus(row.original);
+        return (
+          <span className={status === "overdue"
+            ? "font-medium tabular-nums text-rose-400"
+            : "tabular-nums text-muted-foreground"}
+          >
+            {row.original.dueDate}
+          </span>
+        );
+      },
     },
     {
       accessorKey: "subtotalCents",
@@ -90,9 +101,13 @@ export function getInvoiceColumns({
       ),
     },
     {
-      accessorKey: "status",
+      id: "status",
+      accessorFn: row => getEffectiveInvoiceStatus(row).status,
       header: "Status",
-      cell: ({ row }) => <InvoiceStatusBadge status={row.original.status} />,
+      cell: ({ row }) => {
+        const { status, daysOverdue } = getEffectiveInvoiceStatus(row.original);
+        return <InvoiceStatusBadge status={status} daysOverdue={daysOverdue} />;
+      },
     },
     {
       id: "actions",

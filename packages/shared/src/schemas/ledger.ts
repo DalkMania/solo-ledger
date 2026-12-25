@@ -38,3 +38,27 @@ export const invoiceFormSchema = z.object({
 });
 
 export type InvoiceFormValues = z.infer<typeof invoiceFormSchema>;
+
+export function isInvoiceOverdue(
+  invoice: { status: InvoiceStatus; dueDate: string },
+  todayIso: string = new Date().toISOString().slice(0, 10),
+): boolean {
+  return (invoice.status === "sent" || invoice.status === "overdue") && invoice.dueDate < todayIso;
+}
+
+export function getEffectiveInvoiceStatus(
+  invoice: { status: InvoiceStatus; dueDate: string },
+  todayIso: string = new Date().toISOString().slice(0, 10),
+): { status: InvoiceStatus; daysOverdue: number } {
+  if (isInvoiceOverdue(invoice, todayIso)) {
+    const dueMs = Date.parse(`${invoice.dueDate}T00:00:00Z`);
+    const todayMs = Date.parse(`${todayIso}T00:00:00Z`);
+    const daysOverdue = Math.max(1, Math.round((todayMs - dueMs) / 86_400_000));
+    return { status: "overdue", daysOverdue };
+  }
+
+  return {
+    status: invoice.status,
+    daysOverdue: 0,
+  };
+}

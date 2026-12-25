@@ -1,5 +1,6 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { DollarSign, Landmark, Receipt, ShieldCheck } from "lucide-react";
+import { isInvoiceOverdue } from "@solo-ledger/shared";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { AlertTriangle, DollarSign, Landmark, Receipt, ShieldCheck } from "lucide-react";
 import { useMemo } from "react";
 
 import type { ClientRevenueEntry } from "@/features/dashboard/client-revenue-card";
@@ -71,6 +72,16 @@ function DashboardPage() {
 
     return Array.from(totalsByClient.values()).sort((a, b) => b.collectedCents - a.collectedCents);
   }, [invoices, year]);
+
+  const overdueInvoices = useMemo(
+    () => invoices.filter(inv => isInvoiceOverdue(inv)),
+    [invoices],
+  );
+
+  const overdueTotalCents = useMemo(
+    () => overdueInvoices.reduce((sum, inv) => sum + inv.subtotalCents, 0),
+    [overdueInvoices],
+  );
 
   if (isLoading || !data) {
     return (
@@ -144,6 +155,37 @@ function DashboardPage() {
           daysRemaining={nextDeadline.daysRemaining}
           reservedCents={activeQuarterBucket?.taxReserveCents ?? 0}
         />
+
+        {overdueInvoices.length > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm">
+            <div className="flex items-center gap-2.5 text-rose-300">
+              <AlertTriangle className="h-4 w-4 shrink-0 text-rose-400" />
+              <span>
+                <strong>
+                  {overdueInvoices.length}
+                  {" "}
+                  overdue
+                  {" "}
+                  {overdueInvoices.length === 1
+                    ? "invoice"
+                    : "invoices"}
+                </strong>
+                {" "}
+                totaling
+                {" "}
+                <strong className="tabular-nums text-rose-200">{formatCurrency(overdueTotalCents)}</strong>
+                {" "}
+                past due date.
+              </span>
+            </div>
+            <Link
+              to="/invoices"
+              className="text-xs font-medium text-rose-300 underline-offset-4 hover:underline"
+            >
+              Review Invoices →
+            </Link>
+          </div>
+        )}
 
         {/* KPI Summary Cards */}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
