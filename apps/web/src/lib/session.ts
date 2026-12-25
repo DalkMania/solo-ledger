@@ -1,0 +1,36 @@
+import { getWebServerEnv } from "@solo-ledger/env/web";
+import { createServerFn } from "@tanstack/react-start";
+import { getRequestHeaders } from "@tanstack/react-start/server";
+
+export type AuthSession = {
+  user: {
+    id: string;
+    name: string;
+    email: string;
+  };
+  session: {
+    id: string;
+    expiresAt: string;
+  };
+} | null;
+
+export const getServerSession = createServerFn({ method: "GET" }).handler(
+  async (): Promise<AuthSession> => {
+    const incomingHeaders = getRequestHeaders();
+    const cookie = incomingHeaders.get("cookie");
+    if (!cookie) {
+      return null;
+    }
+
+    const res = await fetch(`${getWebServerEnv().API_URL}/api/auth/get-session`, {
+      headers: { cookie },
+    });
+
+    if (!res.ok) {
+      return null;
+    }
+
+    const data = (await res.json()) as AuthSession;
+    return data?.user ? data : null;
+  },
+);

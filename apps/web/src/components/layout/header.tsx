@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 
 import { Container } from "./container";
 import { Logo } from "./logo";
+import { SignOutButton } from "./sign-out-button";
 
 export function Header() {
   return (
@@ -43,6 +44,7 @@ export function Header() {
           >
             Settings
           </Link>
+          <SignOutButton />
         </nav>
       </Container>
     </header>

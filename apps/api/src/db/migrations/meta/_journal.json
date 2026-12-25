@@ -36,6 +36,13 @@
       "when": 1798213521875,
       "tag": "0004_huge_slapstick",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1798217584237,
+      "tag": "0005_breezy_kronos",
+      "breakpoints": true
     }
   ]
 }
