@@ -1,10 +1,12 @@
 import type { SubmitEvent } from "react";
 
 import { createFileRoute, useRouter } from "@tanstack/react-router";
-import { Lock, Receipt } from "lucide-react";
+import { Image } from "@unpic/react";
+import { Lock } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { Logo } from "@/components/layout/logo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -61,88 +63,90 @@ function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-[85vh] items-center justify-center px-4">
-      <div className="w-full max-w-sm space-y-6 rounded-xl border bg-card p-6 shadow-lg sm:p-8">
-        <div className="space-y-2 text-center">
-          <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-lg border bg-muted/40">
-            <Receipt className="h-5 w-5 text-emerald-400" />
-          </div>
-          <h1 className="text-xl font-bold tracking-tight">SoloLedger</h1>
-          <p className="text-xs text-muted-foreground">
-            {mode === "signin"
-              ? "Sign in to access your 1099 ledger & invoices"
-              : "Initialize your single-owner workspace account"}
-          </p>
+    <div className="grid min-h-svh lg:grid-cols-2">
+      <div className="flex flex-col gap-4 p-6 md:px-10 md:py-5">
+        <div className="flex justify-center items-center gap-2 lg:justify-start">
+          <Logo />
         </div>
+        <div className="flex flex-1 items-center justify-center">
+          <div className="w-full max-w-xs">
+            <form onSubmit={handleSubmit} className="space-y-4">
+              {mode === "signup" && (
+                <div className="space-y-1.5">
+                  <Label htmlFor="name">Full Name</Label>
+                  <Input
+                    id="name"
+                    required
+                    value={name}
+                    onChange={e => setName(e.target.value)}
+                    placeholder="Niklas Dahlqvist"
+                  />
+                </div>
+              )}
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          {mode === "signup" && (
-            <div className="space-y-1.5">
-              <Label htmlFor="name">Full Name</Label>
-              <Input
-                id="name"
-                required
-                value={name}
-                onChange={e => setName(e.target.value)}
-                placeholder="Niklas Dahlqvist"
-              />
-            </div>
-          )}
+              <div className="space-y-1.5">
+                <Label htmlFor="email">Email</Label>
+                <Input
+                  id="email"
+                  type="email"
+                  required
+                  autoComplete="email"
+                  value={email}
+                  onChange={e => setEmail(e.target.value)}
+                  placeholder="you@example.com"
+                />
+              </div>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="email">Email</Label>
-            <Input
-              id="email"
-              type="email"
-              required
-              autoComplete="email"
-              value={email}
-              onChange={e => setEmail(e.target.value)}
-              placeholder="you@example.com"
-            />
+              <div className="space-y-1.5">
+                <Label htmlFor="password">Password</Label>
+                <Input
+                  id="password"
+                  type="password"
+                  required
+                  minLength={8}
+                  autoComplete={mode === "signin"
+                    ? "current-password"
+                    : "new-password"}
+                  value={password}
+                  onChange={e => setPassword(e.target.value)}
+                  placeholder="••••••••"
+                />
+              </div>
+
+              <Button type="submit" className="w-full" disabled={submitting}>
+                <Lock className="mr-1.5 h-3.5 w-3.5" />
+                {submitting
+                  ? "Please wait..."
+                  : mode === "signin"
+                    ? "Sign In"
+                    : "Create Owner Account"}
+              </Button>
+            </form>
+            {!initialized && (
+              <div className="border-t pt-4 text-center">
+                <button
+                  type="button"
+                  onClick={() => setMode(mode === "signin"
+                    ? "signup"
+                    : "signin")}
+                  className="text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+                >
+                  {mode === "signin"
+                    ? "First time here? Initialize owner account"
+                    : "Already initialized? Sign in"}
+                </button>
+              </div>
+            )}
           </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="password">Password</Label>
-            <Input
-              id="password"
-              type="password"
-              required
-              minLength={8}
-              autoComplete={mode === "signin"
-                ? "current-password"
-                : "new-password"}
-              value={password}
-              onChange={e => setPassword(e.target.value)}
-              placeholder="••••••••"
-            />
-          </div>
-
-          <Button type="submit" className="w-full" disabled={submitting}>
-            <Lock className="mr-1.5 h-3.5 w-3.5" />
-            {submitting
-              ? "Please wait..."
-              : mode === "signin"
-                ? "Sign In"
-                : "Create Owner Account"}
-          </Button>
-        </form>
-
-        {!initialized && (
-          <div className="border-t pt-4 text-center">
-            <button
-              type="button"
-              onClick={() => setMode(mode === "signin"
-                ? "signup"
-                : "signin")}
-              className="text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
-            >
-              {mode === "signin"
-                ? "First time here? Initialize owner account"
-                : "Already initialized? Sign in"}
-            </button>
-          </div>
-        )}
+        </div>
+      </div>
+      <div className="relative hidden bg-muted lg:block">
+        <Image
+          src="./markus-spiske-DsEo4VMaktU-unsplash.jpg"
+          layout="fullWidth"
+          alt="Photo by https://unsplash.com/@markusspiske"
+          className="absolute inset-0 h-full w-full object-cover"
+        />
       </div>
     </div>
   );
