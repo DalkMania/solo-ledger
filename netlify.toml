@@ -1,5 +1,5 @@
 [build]
-  command = "pnpm build && cp -r apps/web/.netlify ."
+  command = "pnpm build"
   publish = "apps/web/dist/client"
   functions = "netlify/functions"
 
@@ -10,4 +10,9 @@
 [[redirects]]
   from = "/api/*"
   to = "/.netlify/functions/api/:splat"
+  status = 200
+
+[[redirects]]
+  from = "/*"
+  to = "/.netlify/functions/ssr"
   status = 200
