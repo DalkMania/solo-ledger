@@ -31,7 +31,7 @@ const apiEnvSchema = z.object({
   BETTER_AUTH_URL: z.url().default("http://localhost:8787"),
   WEB_ORIGIN: z.url().default("http://localhost:3000"),
   OWNER_EMAIL: z.email().optional(),
-  STORAGE_DRIVER: z.enum(["local", "memory"]).default("local"),
+  STORAGE_DRIVER: z.enum(["local", "memory", "netlify-blobs"]).default("local"),
 });
 
 export type ApiEnv = z.infer<typeof apiEnvSchema>;
