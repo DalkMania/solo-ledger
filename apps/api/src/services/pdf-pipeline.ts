@@ -22,6 +22,7 @@ export type InvoiceDocumentPayload = {
   senderState: string | null;
   senderZip: string | null;
   paymentInstructions: string | null;
+  paymentTerms: string | null;
   // Client
   clientName: string;
   clientCompany: string | null;

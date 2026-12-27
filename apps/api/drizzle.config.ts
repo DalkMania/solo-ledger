@@ -1,6 +1,5 @@
+import env from "@solo-ledger/env/api";
 import { defineConfig } from "drizzle-kit";
-
-import env from "./src/env";
 
 export default defineConfig({
   out: "./src/db/migrations",

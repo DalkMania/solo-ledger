@@ -1,6 +1,11 @@
 import type { RouteHandler } from "@hono/zod-openapi";
 
-import { calculateLineTotalCents, calculateSubtotalCents, calculateTaxReserveCents } from "@solo-ledger/shared";
+import {
+  calculateLineTotalCents,
+  calculateSubtotalCents,
+  calculateTaxReserveCents,
+  resolveInvoiceTemplateText,
+} from "@solo-ledger/shared";
 import { eq } from "drizzle-orm";
 import * as HttpStatusCodes from "stoker/http-status-codes";
 
@@ -39,19 +44,47 @@ export const create: RouteHandler<CreateInvoiceRoute, AppBindings> = async (c) =
   const db = c.get("db");
   const payload = c.req.valid("json");
 
-  const userSettings = await db.query.settings.findFirst({
-    where: eq(settings.id, "default"),
-  });
-
-  const clientExists = await db.query.clients.findFirst({
-    where: eq(clients.id, payload.clientId),
-  });
+  const [userSettings, clientExists] = await Promise.all([
+    db.query.settings.findFirst({
+      where: eq(settings.id, "default"),
+    }),
+    db.query.clients.findFirst({
+      where: eq(clients.id, payload.clientId),
+    }),
+  ]);
 
   if (!clientExists) {
     return c.json({ message: "Client not found" }, HttpStatusCodes.NOT_FOUND);
   }
 
   const taxRateBps = payload.taxRateBps ?? userSettings?.defaultTaxRateBps ?? 3000;
+
+  // Cascade: Invoice payload -> Client default -> Settings global default
+  const rawPaymentInstructions
+    = payload.paymentInstructions
+      ?? clientExists.paymentInstructions
+      ?? userSettings?.paymentInstructions
+      ?? null;
+
+  const rawPaymentTerms
+    = payload.paymentTerms
+      ?? clientExists.paymentTerms
+      ?? userSettings?.defaultPaymentTerms
+      ?? null;
+
+  const templateContext = {
+    issueDate: payload.issueDate,
+    dueDate: payload.dueDate,
+    invoiceNumber: payload.invoiceNumber,
+  };
+
+  const resolvedPaymentInstructions = rawPaymentInstructions
+    ? resolveInvoiceTemplateText(rawPaymentInstructions, templateContext)
+    : null;
+
+  const resolvedPaymentTerms = rawPaymentTerms
+    ? resolveInvoiceTemplateText(rawPaymentTerms, templateContext)
+    : null;
 
   const computedItems = payload.lineItems.map((item, idx) => {
     const billingType = item.billingType ?? "hourly";
@@ -88,6 +121,8 @@ export const create: RouteHandler<CreateInvoiceRoute, AppBindings> = async (c) =
         subtotalCents,
         taxRateBps,
         taxReserveCents,
+        paymentInstructions: resolvedPaymentInstructions,
+        paymentTerms: resolvedPaymentTerms,
         notes: payload.notes ?? null,
       })
       .returning();
@@ -153,7 +188,6 @@ export const updateStatus: RouteHandler<UpdateInvoiceStatusRoute, AppBindings> =
   const { id } = c.req.valid("param");
   const { status, paidDate } = c.req.valid("json");
 
-  // Default paidDate to today (YYYY-MM-DD) when marking paid without an explicit date
   const resolvedPaidDate = status === "paid"
     ? (paidDate ?? new Date().toISOString().slice(0, 10))
     : null;
@@ -186,6 +220,70 @@ export const updateStatus: RouteHandler<UpdateInvoiceStatusRoute, AppBindings> =
 
   return c.json(fullInvoice, HttpStatusCodes.OK);
 };
+
+export async function renderInvoicePdfBuffer(
+  db: AppBindings["Variables"]["db"],
+  documentGenerator: AppBindings["Variables"]["services"]["documentGenerator"],
+  invoice: {
+    invoiceNumber: string;
+    issueDate: string;
+    dueDate: string;
+    subtotalCents: number;
+    paymentInstructions: string | null;
+    paymentTerms: string | null;
+    client: {
+      name: string;
+      company: string | null;
+      email: string;
+      addressLine1: string | null;
+      city: string | null;
+      state: string | null;
+      postalCode: string | null;
+    };
+    lineItems: Array<{
+      description: string;
+      quantity: number;
+      unitPriceCents: number;
+      lineTotalCents: number;
+    }>;
+  },
+) {
+  const userSettings = await db.query.settings.findFirst({
+    where: eq(settings.id, "default"),
+  });
+
+  return documentGenerator.generateInvoicePdf({
+    invoiceNumber: invoice.invoiceNumber,
+    issueDate: invoice.issueDate,
+    dueDate: invoice.dueDate,
+    senderName: userSettings?.fullName ?? "",
+    senderCompany: userSettings?.company ?? null,
+    senderEmail: userSettings?.email ?? "",
+    senderPhone: userSettings?.phone ?? null,
+    senderTaxId: userSettings?.taxId ?? null,
+    senderAddressLine1: userSettings?.addressLine1 ?? null,
+    senderCity: userSettings?.city ?? null,
+    senderState: userSettings?.state ?? null,
+    senderZip: userSettings?.postalCode ?? null,
+    paymentInstructions: invoice.paymentInstructions ?? userSettings?.paymentInstructions ?? null,
+    paymentTerms: invoice.paymentTerms ?? userSettings?.defaultPaymentTerms ?? null,
+    clientName: invoice.client.name,
+    clientCompany: invoice.client.company,
+    clientEmail: invoice.client.email,
+    clientAddressLine1: invoice.client.addressLine1,
+    clientCity: invoice.client.city,
+    clientState: invoice.client.state,
+    clientZip: invoice.client.postalCode,
+    lineItems: invoice.lineItems.map(item => ({
+      title: item.description,
+      quantity: String(item.quantity),
+      unitPriceFormatted: formatCurrency(item.unitPriceCents),
+      amountFormatted: formatCurrency(item.lineTotalCents),
+    })),
+    subtotalFormatted: formatCurrency(invoice.subtotalCents),
+    totalFormatted: formatCurrency(invoice.subtotalCents),
+  });
+}
 
 export const generatePdf: RouteHandler<GeneratePdfRoute, AppBindings> = async (c) => {
   const db = c.get("db");
@@ -226,69 +324,9 @@ export const generatePdf: RouteHandler<GeneratePdfRoute, AppBindings> = async (c
     },
   });
 
-  if (!updated)
+  if (!updated) {
     throw new Error("Failed to reload invoice after PDF generation");
+  }
 
   return c.json(updated, HttpStatusCodes.OK);
 };
-
-export async function renderInvoicePdfBuffer(
-  db: AppBindings["Variables"]["db"],
-  documentGenerator: AppBindings["Variables"]["services"]["documentGenerator"],
-  invoice: {
-    invoiceNumber: string;
-    issueDate: string;
-    dueDate: string;
-    subtotalCents: number;
-    client: {
-      name: string;
-      company: string | null;
-      email: string;
-      addressLine1: string | null;
-      city: string | null;
-      state: string | null;
-      postalCode: string | null;
-    };
-    lineItems: Array<{
-      description: string;
-      quantity: number;
-      unitPriceCents: number;
-      lineTotalCents: number;
-    }>;
-  },
-) {
-  const userSettings = await db.query.settings.findFirst({
-    where: eq(settings.id, "default"),
-  });
-
-  return documentGenerator.generateInvoicePdf({
-    invoiceNumber: invoice.invoiceNumber,
-    issueDate: invoice.issueDate,
-    dueDate: invoice.dueDate,
-    senderName: userSettings?.fullName ?? "",
-    senderCompany: userSettings?.company ?? null,
-    senderEmail: userSettings?.email ?? "",
-    senderPhone: userSettings?.phone ?? null,
-    senderTaxId: userSettings?.taxId ?? null,
-    senderAddressLine1: userSettings?.addressLine1 ?? null,
-    senderCity: userSettings?.city ?? null,
-    senderState: userSettings?.state ?? null,
-    senderZip: userSettings?.postalCode ?? null,
-    paymentInstructions: userSettings?.paymentInstructions ?? null,
-    clientName: invoice.client.name,
-    clientCompany: invoice.client.company,
-    clientEmail: invoice.client.email,
-    clientAddressLine1: invoice.client.addressLine1,
-    clientCity: invoice.client.city,
-    clientState: invoice.client.state,
-    clientZip: invoice.client.postalCode,
-    lineItems: invoice.lineItems.map(item => ({
-      title: item.description,
-      quantity: String(item.quantity),
-      unitPriceFormatted: formatCurrency(item.unitPriceCents),
-      amountFormatted: formatCurrency(item.lineTotalCents),
-    })),
-    subtotalFormatted: formatCurrency(invoice.subtotalCents),
-    totalFormatted: formatCurrency(invoice.subtotalCents),
-  });
-}

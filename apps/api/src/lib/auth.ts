@@ -19,6 +19,11 @@ export function createAuth(db: Database) {
     emailAndPassword: {
       enabled: true,
     },
+    rateLimit: {
+      enabled: env.NODE_ENV !== "test",
+      window: 60,
+      max: 20,
+    },
     databaseHooks: {
       user: {
         create: {

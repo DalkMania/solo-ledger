@@ -102,3 +102,43 @@ export const expenseFormSchema = z.object({
 });
 
 export type ExpenseFormValues = z.infer<typeof expenseFormSchema>;
+
+export const COMMON_PAYMENT_TERMS_DAYS = [0, 10, 15, 30, 45, 60] as const;
+
+export const textPresetSchema = z.object({
+  id: z.string().min(1),
+  label: z.string().min(1).max(80),
+  content: z.string().min(1).max(2000),
+  isDefault: z.boolean().optional(),
+});
+
+export type TextPreset = z.infer<typeof textPresetSchema>;
+
+export function calculateDaysBetweenIsoDates(issueDate: string, dueDate: string): number {
+  const startMs = Date.parse(`${issueDate}T00:00:00Z`);
+  const endMs = Date.parse(`${dueDate}T00:00:00Z`);
+  if (Number.isNaN(startMs) || Number.isNaN(endMs)) {
+    return 0;
+  }
+  return Math.max(0, Math.round((endMs - startMs) / 86_400_000));
+}
+
+export function resolveInvoiceTemplateText(
+  template: string | null | undefined,
+  context: {
+    issueDate: string;
+    dueDate: string;
+    invoiceNumber?: string;
+  },
+): string {
+  if (!template) {
+    return "";
+  }
+
+  const days = calculateDaysBetweenIsoDates(context.issueDate, context.dueDate);
+
+  return template
+    .replaceAll("{{DAYS}}", String(days))
+    .replaceAll("{{DUE_DATE}}", context.dueDate)
+    .replaceAll("{{INVOICE_NUMBER}}", context.invoiceNumber ?? "");
+}
