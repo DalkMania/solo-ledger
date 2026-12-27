@@ -21,6 +21,7 @@ export function ClientRevenueCard({
         <CardTitle className="text-base">Client Revenue Breakdown</CardTitle>
         <CardDescription>
           Share of
+          {" "}
           {taxYear}
           {" "}
           collected 1099 income by client
