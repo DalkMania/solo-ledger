@@ -1,3 +1,4 @@
+import HonoBadge from "../badges/hono-badge";
 import ReactBadge from "../badges/react-badge";
 import TailwindBadge from "../badges/tailwind-badge";
 import TanStackBadge from "../badges/tanstack-badge";
@@ -20,6 +21,7 @@ export function Footer() {
           <ReactBadge />
           <TypeScriptBadge />
           <TanStackBadge />
+          <HonoBadge />
           <TailwindBadge />
         </div>
       </Container>
