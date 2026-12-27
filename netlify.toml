@@ -1,10 +1,11 @@
 [build]
-  command = "pnpm build"
+  command = "pnpm build && cp -r apps/web/.netlify ."
   publish = "apps/web/dist/client"
   functions = "netlify/functions"
 
 [functions]
   node_bundler = "esbuild"
+  external_node_modules = ["@libsql/client"]
 
 [[redirects]]
   from = "/api/*"
