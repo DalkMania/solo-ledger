@@ -137,7 +137,7 @@ describe("invoices & 1099 Stats API", () => {
     expect(services.pdfStorage.savedFiles.has("INV-2026-002.pdf")).toBe(true);
   });
   it("streams and regenerates PDFs on demand when using MemoryPdfStorage", async () => {
-    const { MemoryPdfStorage } = await import("../../services/local-pdf-storage.js");
+    const { MemoryPdfStorage } = await import("../../services/storage/memory.storage.js");
     const memoryApp = buildApp(db, {
       documentGenerator: services.documentGenerator,
       pdfStorage: new MemoryPdfStorage(),

@@ -26,6 +26,11 @@ export class FakePdfStorage implements PdfStorage {
     this.savedFiles.set(filename, pdfBuffer);
     return `/fake/invoices/${filename}`;
   }
+
+  async readPdf(location: string): Promise<Buffer | null> {
+    const filename = location.replace(/^\/fake\/invoices\//, "");
+    return this.savedFiles.get(filename) ?? null;
+  }
 }
 
 export function createFakeServices() {

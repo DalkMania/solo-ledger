@@ -7,13 +7,13 @@ import type { DocumentGenerator } from "./services/pdf-pipeline.js";
 import { buildApp } from "./app.js";
 import { createDb } from "./db/index.js";
 import { GoogleDocsGenerator } from "./services/google-docs-generator.js";
-import { LocalPdfStorage, MemoryPdfStorage } from "./services/local-pdf-storage.js";
+import { createPdfStorage } from "./services/storage";
 
 const db = createDb(env.DATABASE_URL, env.DATABASE_AUTH_TOKEN);
 
 const pdfStorage = env.STORAGE_DRIVER === "memory"
-  ? new MemoryPdfStorage()
-  : new LocalPdfStorage(env.INVOICES_OUTPUT_DIR);
+  ? createPdfStorage({ driver: "memory" })
+  : createPdfStorage({ driver: "local", outputDir: env.INVOICES_OUTPUT_DIR });
 
 const hasGoogleCredentials = Boolean(
   env.GOOGLE_TEMPLATE_DOC_ID
