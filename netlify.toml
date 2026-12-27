@@ -1,5 +1,5 @@
 [build]
-  command = "pnpm build"
+  command = "pnpm build && pnpm --filter @solo-ledger/api build:netlify"
   publish = "apps/web/dist/client"
   functions = "netlify/functions"
 
