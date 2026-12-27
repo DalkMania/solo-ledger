@@ -157,4 +157,56 @@ describe("expenses & Schedule C Deductions API", () => {
       { category: "equipment", deductibleCents: 50000 },
     ]);
   });
+  it("exports a downloadable Schedule C CSV for the requested tax year", async () => {
+    const clientRes = await client.api.clients.$post({
+      json: {
+        name: "Acme Corp",
+        email: "billing@acme.test",
+        defaultRateCents: 20000,
+        paymentTermsDays: 30,
+      },
+    });
+    if (clientRes.status !== 201) {
+      throw new Error("Expected 201");
+    }
+    const createdClient = await clientRes.json();
+
+    await client.api.invoices.$post({
+      json: {
+        clientId: createdClient.id,
+        invoiceNumber: "INV-2026-099",
+        status: "paid",
+        issueDate: "2026-06-01",
+        dueDate: "2026-07-01",
+        paidDate: "2026-06-15",
+        taxRateBps: 3000,
+        lineItems: [
+          { description: "Sprint Work", quantity: 10, unitPriceCents: 20000 },
+        ],
+      },
+    });
+
+    await client.api.expenses.$post({
+      json: {
+        vendor: "Linear",
+        description: "Issue tracker",
+        category: "software",
+        expenseDate: "2026-06-20",
+        amountCents: 10000,
+        businessUseBps: 10000,
+      },
+    });
+
+    const exportRes = await client.api.stats.export.$get({
+      query: { year: "2026" },
+    });
+
+    expect(exportRes.status).toBe(200);
+    expect(exportRes.headers.get("content-type")).toContain("text/csv");
+    expect(exportRes.headers.get("content-disposition")).toContain("sololedger-schedule-c-2026.csv");
+
+    const csvText = await exportRes.text();
+    expect(csvText).toContain("INV-2026-099,Acme Corp,2000.00");
+    expect(csvText).toContain("2026-06-20,Q3,Linear,software,Issue tracker,100.00,100.00,100.00");
+  });
 });

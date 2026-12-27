@@ -1,7 +1,8 @@
-import type { ExpenseCategory, IrsQuarter } from "@solo-ledger/shared";
+import type { ExpenseCategory, IrsQuarter, ScheduleCExpenseCsvRow, ScheduleCIncomeCsvRow } from "@solo-ledger/shared";
 
 import { createRoute, z } from "@hono/zod-openapi";
 import {
+  buildScheduleCCsv,
   calculateTaxReserveCents,
   EXPENSE_CATEGORIES,
   getIrsEstimatedTaxQuarter,
@@ -75,6 +76,25 @@ const getStatsRoute = createRoute({
   },
   responses: {
     [HttpStatusCodes.OK]: jsonContent(dashboardStatsSchema, "1099 financial & tax overview for a tax year"),
+  },
+});
+
+const getExportRoute = createRoute({
+  path: "/stats/export",
+  method: "get",
+  tags: ["Stats"],
+  request: {
+    query: statsQuerySchema,
+  },
+  responses: {
+    [HttpStatusCodes.OK]: {
+      content: {
+        "text/csv": {
+          schema: z.string(),
+        },
+      },
+      description: "Year-end Schedule C & 1099 CSV export",
+    },
   },
 });
 
@@ -235,6 +255,90 @@ const router = createRouter().openapi(getStatsRoute, async (c) => {
     },
     HttpStatusCodes.OK,
   );
+}).openapi(getExportRoute, async (c) => {
+  const db = c.get("db");
+  const { year } = c.req.valid("query");
+  const taxYear = year ?? new Date().getFullYear();
+
+  const [allInvoices, allExpenses, userSettings] = await Promise.all([
+    db.query.invoices.findMany({
+      with: { client: true },
+      orderBy: (fields, { asc }) => [
+        asc(fields.paidDate),
+      ],
+    }),
+    db.query.expenses.findMany({
+      orderBy: (fields, { asc }) => [
+        asc(fields.expenseDate),
+      ],
+    }),
+    db.query.settings.findFirst({
+      where: eq(settings.id, "default"),
+    }),
+  ]);
+
+  const effectiveTaxRateBps = userSettings?.defaultTaxRateBps ?? 3000;
+
+  let totalCollectedCents = 0;
+  let totalDeductibleExpensesCents = 0;
+  const incomeRows: ScheduleCIncomeCsvRow[] = [];
+  const expenseRows: ScheduleCExpenseCsvRow[] = [];
+
+  for (const inv of allInvoices) {
+    if (inv.status === "paid" && inv.paidDate) {
+      const paidBucket = getIrsEstimatedTaxQuarter(inv.paidDate);
+      if (paidBucket.taxYear === taxYear) {
+        totalCollectedCents += inv.subtotalCents;
+        incomeRows.push({
+          paidDate: inv.paidDate,
+          quarter: paidBucket.quarter,
+          invoiceNumber: inv.invoiceNumber,
+          clientName: inv.client.name,
+          amountCents: inv.subtotalCents,
+        });
+      }
+    }
+  }
+
+  for (const exp of allExpenses) {
+    const expBucket = getIrsEstimatedTaxQuarter(exp.expenseDate);
+    if (expBucket.taxYear === taxYear) {
+      totalDeductibleExpensesCents += exp.deductibleCents;
+      expenseRows.push({
+        expenseDate: exp.expenseDate,
+        quarter: expBucket.quarter,
+        vendor: exp.vendor,
+        category: exp.category,
+        description: exp.description,
+        amountCents: exp.amountCents,
+        businessUseBps: exp.businessUseBps,
+        deductibleCents: exp.deductibleCents,
+      });
+    }
+  }
+
+  const netProfitCents = Math.max(0, totalCollectedCents - totalDeductibleExpensesCents);
+  const taxReserveCents = calculateTaxReserveCents(netProfitCents, effectiveTaxRateBps);
+  const safeToSpendCents = totalCollectedCents - totalDeductibleExpensesCents - taxReserveCents;
+
+  const csv = buildScheduleCCsv({
+    taxYear,
+    summary: {
+      totalCollectedCents,
+      totalDeductibleExpensesCents,
+      netProfitCents,
+      taxReserveCents,
+      safeToSpendCents,
+    },
+    incomeRows,
+    expenseRows,
+  });
+
+  return c.body(csv, HttpStatusCodes.OK, {
+    "Content-Type": "text/csv; charset=utf-8",
+    "Content-Disposition": `attachment; filename="sololedger-schedule-c-${taxYear}.csv"`,
+  });
 });
+;
 
 export default router;

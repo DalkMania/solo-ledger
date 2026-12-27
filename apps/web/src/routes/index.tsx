@@ -1,11 +1,12 @@
 import { isInvoiceOverdue } from "@solo-ledger/shared";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { AlertTriangle, CreditCard, DollarSign, Landmark, Receipt, ShieldCheck } from "lucide-react";
+import { AlertTriangle, CreditCard, DollarSign, Download, Landmark, Receipt, ShieldCheck } from "lucide-react";
 import { useMemo } from "react";
 
 import type { ClientRevenueEntry } from "@/features/dashboard/client-revenue-card";
 
 import { Container } from "@/components/layout/container";
+import { buttonVariants } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ClientRevenueCard } from "@/features/dashboard/client-revenue-card";
 import { IrsDeadlineBanner } from "@/features/dashboard/irs-deadline-banner";
@@ -119,30 +120,40 @@ function DashboardPage() {
           </div>
 
           <div className="flex items-center gap-2">
-            <span className="text-xs font-medium text-muted-foreground">Tax Year</span>
-            <Select
-              value={String(year)}
-              onValueChange={(nextYear: string | null) => {
-                if (!nextYear)
-                  return;
-                void navigate({
-                  search: {
-                    year: Number(nextYear),
-                  },
-                });
-              }}
+            <div>
+              <span className="text-xs font-medium text-muted-foreground">Tax Year</span>
+              <Select
+                value={String(year)}
+                onValueChange={(nextYear: string | null) => {
+                  if (!nextYear)
+                    return;
+                  void navigate({
+                    search: {
+                      year: Number(nextYear),
+                    },
+                  });
+                }}
+              >
+                <SelectTrigger className="w-28 tabular-nums">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {TAX_YEAR_OPTIONS.map(y => (
+                    <SelectItem key={y} value={String(y)} label={String(y)}>
+                      {y}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <a
+              href={`/api/stats/export?year=${year}`}
+              download={`sololedger-schedule-c-${year}.csv`}
+              className={buttonVariants({ variant: "outline", size: "sm" })}
             >
-              <SelectTrigger className="w-28 tabular-nums">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {TAX_YEAR_OPTIONS.map(y => (
-                  <SelectItem key={y} value={String(y)} label={String(y)}>
-                    {y}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+              <Download className="mr-1.5 h-3.5 w-3.5" />
+              Export CSV
+            </a>
           </div>
         </div>
 
