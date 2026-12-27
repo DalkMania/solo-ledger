@@ -18,10 +18,10 @@ export function Footer() {
           SoloLedger. Built for independent 1099 contractors.
         </p>
         <div className="flex items-center gap-2">
-          <ReactBadge />
           <TypeScriptBadge />
-          <TanStackBadge />
+          <ReactBadge />
           <HonoBadge />
+          <TanStackBadge />
           <TailwindBadge />
         </div>
       </Container>
