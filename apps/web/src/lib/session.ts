@@ -22,25 +22,35 @@ export const getServerSession = createServerFn({ method: "GET" }).handler(
       return null;
     }
 
-    const res = await fetch(`${getWebServerEnv().API_URL}/api/auth/get-session`, {
-      headers: { cookie },
-    });
+    try {
+      const res = await fetch(`${getWebServerEnv().API_URL}/api/auth/get-session`, {
+        headers: { cookie },
+      });
 
-    if (!res.ok) {
+      if (!res.ok) {
+        return null;
+      }
+
+      const data = (await res.json()) as AuthSession;
+      return data?.user ? data : null;
+    }
+    catch {
       return null;
     }
-
-    const data = (await res.json()) as AuthSession;
-    return data?.user ? data : null;
   },
 );
 
 export const getAuthSetupStatus = createServerFn({ method: "GET" }).handler(
   async (): Promise<{ initialized: boolean }> => {
-    const res = await fetch(`${getWebServerEnv().API_URL}/api/auth/setup-status`);
-    if (!res.ok) {
+    try {
+      const res = await fetch(`${getWebServerEnv().API_URL}/api/auth/setup-status`);
+      if (!res.ok) {
+        return { initialized: true };
+      }
+      return (await res.json()) as { initialized: boolean };
+    }
+    catch {
       return { initialized: true };
     }
-    return (await res.json()) as { initialized: boolean };
   },
 );

@@ -14,7 +14,9 @@ SoloLedger is built for independent contractors who want instant visibility into
 - **Configurable Sender Profile & Defaults:** Stores your business/sender details, address, payment instructions, default tax reserve rate, and payment terms in SQLite so generated invoices stay self-contained without hardcoded template text.
 - **Google Docs Template -> Local PDF Pipeline:** Populates a styled Google Docs invoice template via the Google Docs & Drive APIs, exports a single-page PDF to local disk, streams it directly in the browser, and restores template placeholders using recursive structural document coordinates.
 - **End-to-End Type Safety without Codegen:** Single-source-of-truth **Drizzle ORM** + **Zod** schemas in `@solo-ledger/shared` power **OpenAPI 3.1** validation, interactive **Scalar** API documentation, `react-hook-form` validation, and a typed **Hono RPC** client (`@solo-ledger/api-client`) prefetched via **TanStack Start** & **TanStack Query** SSR loaders.
-- **Single-Owner Authentication** (Better Auth + Drizzle SQLite session cookies + OWNER_EMAIL registration lock).
+- **Single-Owner Authentication:** Better Auth + Drizzle SQLite session cookies + `OWNER_EMAIL` registration lock.
+- **Year-End Schedule C CSV Export:** Downloads an accountant-ready CSV (`GET /api/stats/export?year=YYYY`) summarizing collected 1099 income, deductible Schedule C expenses, net profit, and quarterly tax set-asides.
+- **Dual-Mode Local or Cloud Hosting:** Runs offline against local SQLite (`file:local.db`) and disk PDFs, or switches via environment variables to remote **Turso** (`libsql://`), inline JSON Google credentials, and stateless PDF streaming.
 
 ---
 
@@ -58,7 +60,7 @@ solo-ledger/
 │   ├── eslint-config/       # Shared ESLint flat configuration
 │   └── shared/              # Pure domain math (cents/bps, IRS quarters, overdue logic) & shared Zod schemas
 ├── docs/
-│   └── adr/                 # Architecture Decision Records (001–003)
+│   └── adr/                 # Architecture Decision Records (001–004)
 └── .github/workflows/       # Automated CI checks (lint, typecheck, test, build)
 ```
 
@@ -96,16 +98,28 @@ Create a `.env` file in the repository root:
 ```env
 PORT=8787
 LOG_LEVEL=info
+
+# Database (Local SQLite by default, or Turso libsql:// URL + auth token)
 DATABASE_URL=file:local.db
+# DATABASE_AUTH_TOKEN=your-turso-auth-token
+
+# PDF Storage ("local" writes to disk; "memory" streams statelessly for serverless hosts)
+STORAGE_DRIVER=local
 INVOICES_OUTPUT_DIR=./generated-invoices
+
+# Google Docs & Drive API (use key path locally or inline JSON string in cloud hosting)
 GOOGLE_SERVICE_ACCOUNT_KEY_PATH=../../service-account.json
+# GOOGLE_SERVICE_ACCOUNT_JSON={"type":"service_account",...}
 GOOGLE_TEMPLATE_DOC_ID=your-google-doc-template-id
+
+# Frontend & Better Auth
 API_URL=http://localhost:8787
 BETTER_AUTH_SECRET=replace-with-a-random-32-plus-character-secret
 BETTER_AUTH_URL=http://localhost:8787
-WEB_ORIGIN=http://localhost:3000
-OWNER_EMAIL=your email
+WEB_ORIGIN=http://yourdomain.com
+OWNER_EMAIL=your@email.com
 ```
+
 
 Place your Service Account JSON key at `service-account.json` in the repository root and share your Google Doc invoice template with the Service Account's `client_email` as **Editor**.
 
@@ -135,6 +149,11 @@ pnpm dev
 
 ---
 
+### Deployment Modes (Local vs. Hosted)
+
+- **Local Mode (Default):** Uses `DATABASE_URL=file:local.db`, `STORAGE_DRIVER=local`, and `GOOGLE_SERVICE_ACCOUNT_KEY_PATH=../../service-account.json` to store data and exported PDFs on local disk.
+- **Hosted / Serverless Mode (Turso + Cloud):** Set `DATABASE_URL=libsql://...` with `DATABASE_AUTH_TOKEN`, `STORAGE_DRIVER=memory` (to stream PDFs without disk persistence), and `GOOGLE_SERVICE_ACCOUNT_JSON='{"type":"service_account",...}'`, updating `API_URL`, `BETTER_AUTH_URL`, and `WEB_ORIGIN` to your production domain.
+
 ## Scripts
 
 | Command          | Description                                                                                         |
@@ -151,8 +170,8 @@ pnpm dev
 
 - [x] **Expense & Deduction Tracking:** Track deductible 1099 business expenses to calculate net taxable Schedule C profit
 - [x] **User Settings & Dynamic Overdue Tracking:** Configurable sender profile/defaults and automatic overdue invoice alerts
-- [x] **Auth:** Add **Better Auth** single-user authentication
-- [ ] **Cloud Deployment:** Connect to remote **Turso** database
+- [x] **Auth:** Single-owner authentication via **Better Auth**
+- [x] **Dual-Mode Cloud Hosting:** Remote **Turso** (`libsql`) support, inline JSON Google credentials, and stateless PDF streaming
 
 ---
 

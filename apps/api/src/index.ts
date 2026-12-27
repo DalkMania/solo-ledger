@@ -1,37 +1,47 @@
 /* eslint-disable no-console */
 import { serve } from "@hono/node-server";
+import { env } from "@solo-ledger/env/api";
 
 import type { DocumentGenerator } from "./services/pdf-pipeline.js";
 
 import { buildApp } from "./app.js";
 import { createDb } from "./db/index.js";
-import env from "./env";
 import { GoogleDocsGenerator } from "./services/google-docs-generator.js";
-import { LocalPdfStorage } from "./services/local-pdf-storage.js";
+import { LocalPdfStorage, MemoryPdfStorage } from "./services/local-pdf-storage.js";
 
-const port = Number(env.PORT ?? 8787);
-const db = createDb(env.DATABASE_URL ?? "file:local.db", env.DATABASE_AUTH_TOKEN);
+const db = createDb(env.DATABASE_URL, env.DATABASE_AUTH_TOKEN);
 
-const pdfStorage = new LocalPdfStorage(env.INVOICES_OUTPUT_DIR ?? "./generated-invoices");
+const pdfStorage = env.STORAGE_DRIVER === "memory"
+  ? new MemoryPdfStorage()
+  : new LocalPdfStorage(env.INVOICES_OUTPUT_DIR);
 
-const documentGenerator: DocumentGenerator
-  = env.GOOGLE_TEMPLATE_DOC_ID && env.GOOGLE_SERVICE_ACCOUNT_KEY_PATH
-    ? new GoogleDocsGenerator({
-        templateDocId: env.GOOGLE_TEMPLATE_DOC_ID,
-        serviceAccountKeyPath: env.GOOGLE_SERVICE_ACCOUNT_KEY_PATH,
-      })
-    : {
-        async generateInvoicePdf() {
-          throw new Error("Google Docs credentials are not configured in environment variables");
-        },
-      };
+const hasGoogleCredentials = Boolean(
+  env.GOOGLE_TEMPLATE_DOC_ID
+  && (env.GOOGLE_SERVICE_ACCOUNT_JSON || env.GOOGLE_SERVICE_ACCOUNT_KEY_PATH),
+);
+
+const documentGenerator: DocumentGenerator = hasGoogleCredentials
+  ? new GoogleDocsGenerator({
+      templateDocId: env.GOOGLE_TEMPLATE_DOC_ID!,
+      ...(env.GOOGLE_SERVICE_ACCOUNT_JSON
+        ? { serviceAccountJson: env.GOOGLE_SERVICE_ACCOUNT_JSON }
+        : {}),
+      ...(env.GOOGLE_SERVICE_ACCOUNT_KEY_PATH
+        ? { serviceAccountKeyPath: env.GOOGLE_SERVICE_ACCOUNT_KEY_PATH }
+        : {}),
+    })
+  : {
+      async generateInvoicePdf() {
+        throw new Error("Google Docs credentials are not configured in environment variables");
+      },
+    };
 
 const app = buildApp(db, { documentGenerator, pdfStorage });
 
-console.log(`SoloLedger API running on http://localhost:${port}`);
-console.log(`OpenAPI Scalar docs at http://localhost:${port}/reference`);
+console.log(`SoloLedger API running on http://localhost:${env.PORT}`);
+console.log(`OpenAPI Scalar docs at http://localhost:${env.PORT}/reference`);
 
 serve({
   fetch: app.fetch,
-  port,
+  port: env.PORT,
 });

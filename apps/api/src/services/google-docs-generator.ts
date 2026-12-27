@@ -9,7 +9,8 @@ import type { DocumentGenerator, GeneratedDocumentResult, InvoiceDocumentPayload
 
 export type GoogleDocsConfig = {
   templateDocId: string;
-  serviceAccountKeyPath: string;
+  serviceAccountKeyPath?: string;
+  serviceAccountJson?: string;
 };
 
 type ServiceAccountKeyFile = {
@@ -38,11 +39,28 @@ export class GoogleDocsGenerator implements DocumentGenerator {
   private readonly docs;
 
   constructor(private readonly config: GoogleDocsConfig) {
-    const keyPath = resolve(config.serviceAccountKeyPath);
-    const rawKey = JSON.parse(readFileSync(keyPath, "utf8")) as ServiceAccountKeyFile;
+    let rawJson: string;
+    let sourceLabel: string;
+
+    if (config.serviceAccountJson) {
+      rawJson = config.serviceAccountJson;
+      sourceLabel = "GOOGLE_SERVICE_ACCOUNT_JSON";
+    }
+    else if (config.serviceAccountKeyPath) {
+      const keyPath = resolve(config.serviceAccountKeyPath);
+      rawJson = readFileSync(keyPath, "utf8");
+      sourceLabel = keyPath;
+    }
+    else {
+      throw new Error(
+        "Missing Google credentials: set either GOOGLE_SERVICE_ACCOUNT_JSON or GOOGLE_SERVICE_ACCOUNT_KEY_PATH",
+      );
+    }
+
+    const rawKey = JSON.parse(rawJson) as ServiceAccountKeyFile;
 
     if (rawKey.type !== "service_account" || !rawKey.client_email || !rawKey.private_key) {
-      throw new Error(`Invalid Google service account key file at ${keyPath}`);
+      throw new Error(`Invalid Google service account credentials in ${sourceLabel}`);
     }
 
     this.auth = new google.auth.JWT({

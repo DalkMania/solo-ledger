@@ -136,4 +136,50 @@ describe("invoices & 1099 Stats API", () => {
     ]);
     expect(services.pdfStorage.savedFiles.has("INV-2026-002.pdf")).toBe(true);
   });
+  it("streams and regenerates PDFs on demand when using MemoryPdfStorage", async () => {
+    const { MemoryPdfStorage } = await import("../../services/local-pdf-storage.js");
+    const memoryApp = buildApp(db, {
+      documentGenerator: services.documentGenerator,
+      pdfStorage: new MemoryPdfStorage(),
+    });
+    const memoryClient = testClient(memoryApp);
+
+    // 1. Create client + invoice + generate PDF
+    const clientRes = await memoryClient.api.clients.$post({
+      json: {
+        name: "Acme",
+        email: "ap@acme.test",
+        defaultRateCents: 15000,
+        paymentTermsDays: 10,
+      },
+    });
+    if (clientRes.status !== 201)
+      throw new Error("Expected 201");
+    const createdClient = await clientRes.json();
+
+    const invRes = await memoryClient.api.invoices.$post({
+      json: {
+        clientId: createdClient.id,
+        invoiceNumber: "INV-2026-MEM",
+        status: "sent",
+        issueDate: "2026-06-01",
+        dueDate: "2026-06-11",
+        taxRateBps: 3000,
+        lineItems: [
+          { description: "Consulting", quantity: 2, unitPriceCents: 15000 },
+        ],
+      },
+    });
+    if (invRes.status !== 201)
+      throw new Error("Expected 201");
+    const invoice = await invRes.json();
+
+    await memoryClient.api.invoices[":id"]["generate-pdf"].$post({
+      param: { id: invoice.id },
+    });
+
+    const viewRes = await memoryApp.request(`/api/invoices/${invoice.id}/pdf`);
+    expect(viewRes.status).toBe(200);
+    expect(viewRes.headers.get("content-type")).toContain("application/pdf");
+  });
 });

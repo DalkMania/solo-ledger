@@ -208,11 +208,60 @@ export const generatePdf: RouteHandler<GeneratePdfRoute, AppBindings> = async (c
     return c.json({ message: "Invoice not found" }, HttpStatusCodes.NOT_FOUND);
   }
 
+  const { googleDocId, pdfBuffer } = await renderInvoicePdfBuffer(db, documentGenerator, invoice);
+
+  const localPdfPath = await pdfStorage.savePdf(`${invoice.invoiceNumber}.pdf`, pdfBuffer);
+
+  await db.update(invoices).set({ googleDocId, localPdfPath }).where(eq(invoices.id, invoice.id));
+
+  const updated = await db.query.invoices.findFirst({
+    where: eq(invoices.id, invoice.id),
+    with: {
+      client: true,
+      lineItems: {
+        orderBy: (fields, { asc }) => [
+          asc(fields.sortOrder),
+        ],
+      },
+    },
+  });
+
+  if (!updated)
+    throw new Error("Failed to reload invoice after PDF generation");
+
+  return c.json(updated, HttpStatusCodes.OK);
+};
+
+export async function renderInvoicePdfBuffer(
+  db: AppBindings["Variables"]["db"],
+  documentGenerator: AppBindings["Variables"]["services"]["documentGenerator"],
+  invoice: {
+    invoiceNumber: string;
+    issueDate: string;
+    dueDate: string;
+    subtotalCents: number;
+    client: {
+      name: string;
+      company: string | null;
+      email: string;
+      addressLine1: string | null;
+      city: string | null;
+      state: string | null;
+      postalCode: string | null;
+    };
+    lineItems: Array<{
+      description: string;
+      quantity: number;
+      unitPriceCents: number;
+      lineTotalCents: number;
+    }>;
+  },
+) {
   const userSettings = await db.query.settings.findFirst({
     where: eq(settings.id, "default"),
   });
 
-  const { googleDocId, pdfBuffer } = await documentGenerator.generateInvoicePdf({
+  return documentGenerator.generateInvoicePdf({
     invoiceNumber: invoice.invoiceNumber,
     issueDate: invoice.issueDate,
     dueDate: invoice.dueDate,
@@ -242,25 +291,4 @@ export const generatePdf: RouteHandler<GeneratePdfRoute, AppBindings> = async (c
     subtotalFormatted: formatCurrency(invoice.subtotalCents),
     totalFormatted: formatCurrency(invoice.subtotalCents),
   });
-
-  const localPdfPath = await pdfStorage.savePdf(`${invoice.invoiceNumber}.pdf`, pdfBuffer);
-
-  await db.update(invoices).set({ googleDocId, localPdfPath }).where(eq(invoices.id, invoice.id));
-
-  const updated = await db.query.invoices.findFirst({
-    where: eq(invoices.id, invoice.id),
-    with: {
-      client: true,
-      lineItems: {
-        orderBy: (fields, { asc }) => [
-          asc(fields.sortOrder),
-        ],
-      },
-    },
-  });
-
-  if (!updated)
-    throw new Error("Failed to reload invoice after PDF generation");
-
-  return c.json(updated, HttpStatusCodes.OK);
-};
+}

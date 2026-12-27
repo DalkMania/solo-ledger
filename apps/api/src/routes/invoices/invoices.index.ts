@@ -1,5 +1,4 @@
 import { eq } from "drizzle-orm";
-import { readFile } from "node:fs/promises";
 
 import { invoices } from "../../db/schema";
 import { createRouter } from "../../lib/create-app.js";
@@ -15,19 +14,34 @@ const router = createRouter()
 
 router.get("/invoices/:id/pdf", async (c) => {
   const db = c.get("db");
+  const { documentGenerator, pdfStorage } = c.get("services");
   const id = c.req.param("id");
 
   const invoice = await db.query.invoices.findFirst({
     where: eq(invoices.id, id),
+    with: {
+      client: true,
+      lineItems: {
+        orderBy: (fields, { asc }) => [
+          asc(fields.sortOrder),
+        ],
+      },
+    },
   });
 
   if (!invoice?.localPdfPath) {
     return c.json({ message: "PDF not found for this invoice" }, 404);
   }
 
-  const pdfBuffer = await readFile(invoice.localPdfPath);
+  let pdfBuffer = (await pdfStorage.readPdf?.(invoice.localPdfPath)) ?? null;
 
-  return new Response(pdfBuffer, {
+  if (!pdfBuffer) {
+    const generated = await handlers.renderInvoicePdfBuffer(db, documentGenerator, invoice);
+    pdfBuffer = generated.pdfBuffer;
+    await pdfStorage.savePdf(`${invoice.invoiceNumber}.pdf`, pdfBuffer);
+  }
+
+  return new Response(new Uint8Array(pdfBuffer), {
     headers: {
       "Content-Type": "application/pdf",
       "Content-Disposition": `inline; filename="${invoice.invoiceNumber}.pdf"`,

@@ -46,5 +46,6 @@ export type DocumentGenerator = {
 };
 
 export type PdfStorage = {
+  readPdf?: (pathOrKey: string) => Promise<Buffer | null>;
   savePdf: (filename: string, pdfBuffer: Buffer) => Promise<string>;
 };

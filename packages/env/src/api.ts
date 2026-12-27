@@ -25,11 +25,13 @@ const apiEnvSchema = z.object({
   DATABASE_AUTH_TOKEN: z.string().optional(),
   INVOICES_OUTPUT_DIR: z.string().default("./generated-invoices"),
   GOOGLE_SERVICE_ACCOUNT_KEY_PATH: z.string().optional(),
+  GOOGLE_SERVICE_ACCOUNT_JSON: z.string().optional(),
   GOOGLE_TEMPLATE_DOC_ID: z.string().optional(),
   BETTER_AUTH_SECRET: z.string().min(32).default("local-dev-secret-key-at-least-32-chars!!"),
   BETTER_AUTH_URL: z.url().default("http://localhost:8787"),
   WEB_ORIGIN: z.url().default("http://localhost:3000"),
   OWNER_EMAIL: z.email().optional(),
+  STORAGE_DRIVER: z.enum(["local", "memory"]).default("local"),
 });
 
 export type ApiEnv = z.infer<typeof apiEnvSchema>;
