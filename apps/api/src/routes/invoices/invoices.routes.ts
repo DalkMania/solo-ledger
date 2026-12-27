@@ -71,6 +71,35 @@ export const getOne = createRoute({
   },
 });
 
+export const update = createRoute({
+  path: "/invoices/{id}",
+  method: "patch",
+  tags,
+  request: {
+    params: IdUUIDParamsSchema,
+    body: jsonContentRequired(insertInvoiceSchema, "Updated invoice payload"),
+  },
+  responses: {
+    [HttpStatusCodes.OK]: jsonContent(invoiceWithRelationsSchema, "Updated invoice"),
+    [HttpStatusCodes.BAD_REQUEST]: jsonContent(
+      z.object({
+        message: z.string(),
+      }),
+      "Paid invoices cannot be edited",
+    ),
+    [HttpStatusCodes.NOT_FOUND]: jsonContent(
+      z.object({
+        message: z.string(),
+      }),
+      "Invoice or client not found",
+    ),
+    [HttpStatusCodes.UNPROCESSABLE_ENTITY]: jsonContent(
+      createErrorSchema(insertInvoiceSchema).or(createErrorSchema(IdUUIDParamsSchema)),
+      "Validation error(s)",
+    ),
+  },
+});
+
 export const updateStatus = createRoute({
   path: "/invoices/{id}/status",
   method: "patch",
@@ -120,3 +149,4 @@ export type CreateInvoiceRoute = typeof create;
 export type GetOneInvoiceRoute = typeof getOne;
 export type UpdateInvoiceStatusRoute = typeof updateStatus;
 export type GeneratePdfRoute = typeof generatePdf;
+export type UpdateInvoiceRoute = typeof update;

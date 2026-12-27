@@ -138,16 +138,22 @@ export function useCreateInvoiceMutation(onSuccessCallback?: () => void) {
   });
 }
 
-export function useMarkInvoicePaidMutation() {
+export function useMarkInvoicePaidMutation(onSuccessCallback?: () => void) {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (id: string) => {
+    mutationFn: async ({
+      id,
+      paidDate,
+    }: {
+      id: string;
+      paidDate?: string;
+    }) => {
       const res = await api.api.invoices[":id"].status.$patch({
         param: { id },
         json: {
           status: "paid",
-          paidDate: new Date().toISOString().slice(0, 10),
+          paidDate: paidDate ?? new Date().toISOString().slice(0, 10),
         },
       });
       if (!res.ok) {
@@ -156,6 +162,7 @@ export function useMarkInvoicePaidMutation() {
       return res.json();
     },
     onSuccess: () => {
+      onSuccessCallback?.();
       toast.success("Invoice marked as paid");
       void queryClient.invalidateQueries({ queryKey: queryKeys.invoices });
       void queryClient.invalidateQueries({
@@ -263,6 +270,34 @@ export function useCreateExpenseMutation(onSuccessCallback?: () => void) {
   });
 }
 
+export type UpdateExpenseInput = Parameters<typeof api.api.expenses[":id"]["$patch"]>[0]["json"];
+
+export function useUpdateExpenseMutation(onSuccessCallback?: () => void) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({ id, json }: { id: string; json: UpdateExpenseInput }) => {
+      const res = await api.api.expenses[":id"].$patch({
+        param: { id },
+        json,
+      });
+      if (!res.ok) {
+        throw new Error("Failed to update expense");
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      onSuccessCallback?.();
+      toast.success("Expense updated");
+      void queryClient.invalidateQueries({ queryKey: queryKeys.expenses });
+      void queryClient.invalidateQueries({
+        queryKey: ["stats"],
+      });
+    },
+    onError: () => toast.error("Failed to update expense"),
+  });
+}
+
 export function useDeleteExpenseMutation() {
   const queryClient = useQueryClient();
 
@@ -289,3 +324,59 @@ export function useDeleteExpenseMutation() {
 export type ExpenseListItem = Awaited<
   ReturnType<NonNullable<ReturnType<typeof expensesQueryOptions>["queryFn"]>>
 >[number];
+
+export type UpdateClientInput = Parameters<typeof api.api.clients[":id"]["$patch"]>[0]["json"];
+
+export function useUpdateClientMutation(onSuccessCallback?: () => void) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({ id, json }: { id: string; json: UpdateClientInput }) => {
+      const res = await api.api.clients[":id"].$patch({
+        param: { id },
+        json,
+      });
+      if (!res.ok) {
+        throw new Error("Failed to update client");
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      onSuccessCallback?.();
+      toast.success("Client updated");
+      void queryClient.invalidateQueries({ queryKey: queryKeys.clients });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.invoices });
+    },
+    onError: () => {
+      toast.error("Failed to update client");
+    },
+  });
+}
+
+export type UpdateInvoiceInput = Parameters<typeof api.api.invoices[":id"]["$patch"]>[0]["json"];
+
+export function useUpdateInvoiceMutation(onSuccessCallback?: () => void) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({ id, json }: { id: string; json: UpdateInvoiceInput }) => {
+      const res = await api.api.invoices[":id"].$patch({
+        param: { id },
+        json,
+      });
+      if (!res.ok) {
+        throw new Error("Failed to update invoice");
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      toast.success("Invoice updated");
+      onSuccessCallback?.();
+      void queryClient.invalidateQueries({ queryKey: queryKeys.invoices });
+      void queryClient.invalidateQueries({
+        queryKey: ["stats"],
+      });
+    },
+    onError: () => toast.error("Failed to update invoice"),
+  });
+}

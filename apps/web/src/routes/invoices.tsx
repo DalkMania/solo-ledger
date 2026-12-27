@@ -1,23 +1,26 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 
+import type { InvoiceListItem } from "@/lib/queries";
+
 import { Container } from "@/components/layout/container";
 import { DataTable } from "@/components/ui/data-table";
 import { CreateInvoiceSheet } from "@/features/invoices/create-invoice-sheet";
+import { EditInvoiceSheet } from "@/features/invoices/edit-invoice-sheet";
 import { getInvoiceColumns } from "@/features/invoices/invoice-columns";
+import { MarkPaidDialog } from "@/features/invoices/mark-paid-dialog";
 import {
   clientsQueryOptions,
   invoicesQueryOptions,
   useGenerateInvoicePdfMutation,
   useInvoicesQuery,
-  useMarkInvoicePaidMutation,
 } from "@/lib/queries";
 
 export const Route = createFileRoute("/invoices")({
   loader: ({ context }) =>
     Promise.all([
-      context.queryClient.query(invoicesQueryOptions()),
-      context.queryClient.query(clientsQueryOptions()),
+      context.queryClient.ensureQueryData(invoicesQueryOptions()),
+      context.queryClient.ensureQueryData(clientsQueryOptions()),
     ]),
   head: () => ({
     meta: [
@@ -35,20 +38,22 @@ type StatusFilter = "all" | "unpaid" | "paid";
 
 function InvoicesPage() {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  const [payingInvoice, setPayingInvoice] = useState<InvoiceListItem | null>(null);
+  const [editingInvoice, setEditingInvoice] = useState<InvoiceListItem | null>(null);
 
   const { data: invoices = [], isLoading } = useInvoicesQuery();
-  const markPaid = useMarkInvoicePaidMutation();
   const generatePdf = useGenerateInvoicePdfMutation();
 
   const invoiceColumns = useMemo(
     () =>
       getInvoiceColumns({
-        isMarkingPaid: id => markPaid.isPending && markPaid.variables === id,
+        isMarkingPaid: id => payingInvoice?.id === id,
         isGeneratingPdf: id => generatePdf.isPending && generatePdf.variables === id,
-        onMarkPaid: id => markPaid.mutate(id),
+        onEdit: invoice => setEditingInvoice(invoice),
+        onMarkPaid: invoice => setPayingInvoice(invoice),
         onGeneratePdf: id => generatePdf.mutate(id),
       }),
-    [markPaid, generatePdf],
+    [payingInvoice?.id, generatePdf],
   );
 
   const filteredInvoices = useMemo(() => {
@@ -110,6 +115,28 @@ function InvoicesPage() {
               />
             )}
       </div>
+
+      <MarkPaidDialog
+        key={payingInvoice
+          ? `pay-${payingInvoice.id}`
+          : "pay-closed"}
+        invoice={payingInvoice}
+        onOpenChange={(open) => {
+          if (!open)
+            setPayingInvoice(null);
+        }}
+      />
+
+      <EditInvoiceSheet
+        key={editingInvoice
+          ? `edit-${editingInvoice.id}`
+          : "edit-closed"}
+        invoice={editingInvoice}
+        onOpenChange={(open) => {
+          if (!open)
+            setEditingInvoice(null);
+        }}
+      />
     </Container>
   );
 }

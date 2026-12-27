@@ -15,6 +15,7 @@ import type {
   GeneratePdfRoute,
   GetOneInvoiceRoute,
   ListInvoicesRoute,
+  UpdateInvoiceRoute,
   UpdateInvoiceStatusRoute,
 } from "./invoices.routes.js";
 
@@ -329,4 +330,111 @@ export const generatePdf: RouteHandler<GeneratePdfRoute, AppBindings> = async (c
   }
 
   return c.json(updated, HttpStatusCodes.OK);
+};
+
+export const update: RouteHandler<UpdateInvoiceRoute, AppBindings> = async (c) => {
+  const db = c.get("db");
+  const { id } = c.req.valid("param");
+  const payload = c.req.valid("json");
+
+  const [existingInvoice, clientExists] = await Promise.all([
+    db.query.invoices.findFirst({
+      where: eq(invoices.id, id),
+    }),
+    db.query.clients.findFirst({
+      where: eq(clients.id, payload.clientId),
+    }),
+  ]);
+
+  if (!existingInvoice) {
+    return c.json({ message: "Invoice not found" }, HttpStatusCodes.NOT_FOUND);
+  }
+  if (!clientExists) {
+    return c.json({ message: "Client not found" }, HttpStatusCodes.NOT_FOUND);
+  }
+  if (existingInvoice.status === "paid") {
+    return c.json({ message: "Paid invoices cannot be edited" }, HttpStatusCodes.BAD_REQUEST);
+  }
+
+  const taxRateBps = payload.taxRateBps ?? existingInvoice.taxRateBps;
+  const templateContext = {
+    issueDate: payload.issueDate,
+    dueDate: payload.dueDate,
+    invoiceNumber: payload.invoiceNumber,
+  };
+
+  const resolvedPaymentInstructions = payload.paymentInstructions
+    ? resolveInvoiceTemplateText(payload.paymentInstructions, templateContext)
+    : null;
+
+  const resolvedPaymentTerms = payload.paymentTerms
+    ? resolveInvoiceTemplateText(payload.paymentTerms, templateContext)
+    : null;
+
+  const computedItems = payload.lineItems.map((item, idx) => {
+    const billingType = item.billingType ?? "hourly";
+    const normalizedQuantity = billingType === "flat"
+      ? 1
+      : item.quantity;
+
+    return {
+      billingType,
+      description: item.description,
+      quantity: normalizedQuantity,
+      unitPriceCents: item.unitPriceCents,
+      lineTotalCents: calculateLineTotalCents({
+        quantity: normalizedQuantity,
+        unitPriceCents: item.unitPriceCents,
+      }),
+      sortOrder: item.sortOrder ?? idx,
+    };
+  });
+
+  const subtotalCents = calculateSubtotalCents(computedItems);
+  const taxReserveCents = calculateTaxReserveCents(subtotalCents, taxRateBps);
+
+  await db.transaction(async (tx) => {
+    await tx
+      .update(invoices)
+      .set({
+        clientId: payload.clientId,
+        invoiceNumber: payload.invoiceNumber,
+        issueDate: payload.issueDate,
+        dueDate: payload.dueDate,
+        paidDate: payload.paidDate ?? existingInvoice.paidDate,
+        subtotalCents,
+        taxRateBps,
+        taxReserveCents,
+        paymentInstructions: resolvedPaymentInstructions,
+        paymentTerms: resolvedPaymentTerms,
+        notes: payload.notes ?? null,
+      })
+      .where(eq(invoices.id, id));
+
+    await tx.delete(invoiceLineItems).where(eq(invoiceLineItems.invoiceId, id));
+    await tx.insert(invoiceLineItems).values(
+      computedItems.map(item => ({
+        ...item,
+        invoiceId: id,
+      })),
+    );
+  });
+
+  const fullInvoice = await db.query.invoices.findFirst({
+    where: eq(invoices.id, id),
+    with: {
+      client: true,
+      lineItems: {
+        orderBy: (fields, { asc }) => [
+          asc(fields.sortOrder),
+        ],
+      },
+    },
+  });
+
+  if (!fullInvoice) {
+    throw new Error("Updated invoice could not be loaded");
+  }
+
+  return c.json(fullInvoice, HttpStatusCodes.OK);
 };

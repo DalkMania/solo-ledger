@@ -1,7 +1,7 @@
 import type { ColumnDef } from "@tanstack/react-table";
 
 import { getEffectiveInvoiceStatus } from "@solo-ledger/shared";
-import { ArrowUpDown, FileText, Loader2 } from "lucide-react";
+import { ArrowUpDown, FileText, Loader2, Pencil } from "lucide-react";
 
 import type { InvoiceListItem } from "@/lib/queries";
 
@@ -13,13 +13,15 @@ import { InvoiceStatusBadge } from "./invoice-status-badge";
 type InvoiceColumnsActions = {
   isMarkingPaid: (id: string) => boolean;
   isGeneratingPdf: (id: string) => boolean;
-  onMarkPaid: (id: string) => void;
+  onEdit: (invoice: InvoiceListItem) => void;
+  onMarkPaid: (invoice: InvoiceListItem) => void;
   onGeneratePdf: (id: string) => void;
 };
 
 export function getInvoiceColumns({
   isMarkingPaid,
   isGeneratingPdf,
+  onEdit,
   onMarkPaid,
   onGeneratePdf,
 }: InvoiceColumnsActions): ColumnDef<InvoiceListItem>[] {
@@ -106,7 +108,16 @@ export function getInvoiceColumns({
       header: "Status",
       cell: ({ row }) => {
         const { status, daysOverdue } = getEffectiveInvoiceStatus(row.original);
-        return <InvoiceStatusBadge status={status} daysOverdue={daysOverdue} />;
+        return (
+          <div className="flex flex-col items-start gap-0.5">
+            <InvoiceStatusBadge status={status} daysOverdue={daysOverdue} />
+            {row.original.paidDate && (
+              <span className="text-[11px] tabular-nums text-muted-foreground">
+                {row.original.paidDate}
+              </span>
+            )}
+          </div>
+        );
       },
     },
     {
@@ -120,10 +131,28 @@ export function getInvoiceColumns({
         return (
           <div className="flex flex-wrap justify-end gap-2">
             {inv.status !== "paid" && (
-              <Button type="button" size="sm" variant="secondary" disabled={marking} onClick={() => onMarkPaid(inv.id)}>
-                {marking && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
-                Mark Paid
-              </Button>
+              <>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => onEdit(inv)}
+                  aria-label={`Edit ${inv.invoiceNumber}`}
+                >
+                  <Pencil className="mr-1.5 h-3.5 w-3.5" />
+                  Edit
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  disabled={marking}
+                  onClick={() => onMarkPaid(inv)}
+                >
+                  {marking && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
+                  Mark Paid
+                </Button>
+              </>
             )}
             <Button
               type="button"

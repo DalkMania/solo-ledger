@@ -3,20 +3,21 @@ import type { ExpenseCategory } from "@solo-ledger/shared";
 import { EXPENSE_CATEGORIES, EXPENSE_CATEGORY_LABELS } from "@solo-ledger/shared";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { Trash2 } from "lucide-react";
+import { Pencil, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
+
+import type { ExpenseListItem } from "@/lib/queries";
 
 import { Container } from "@/components/layout/container";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  CreateExpenseSheet,
-} from "@/features/expenses/create-expense-sheet";
+import { CreateExpenseSheet } from "@/features/expenses/create-expense-sheet";
+import { EditExpenseSheet } from "@/features/expenses/edit-expense-sheet";
 import { formatCurrency } from "@/lib/format";
 import { expensesQueryOptions, useDeleteExpenseMutation } from "@/lib/queries";
 
 export const Route = createFileRoute("/expenses")({
-  loader: ({ context }) => context.queryClient.query(expensesQueryOptions()),
+  loader: ({ context }) => context.queryClient.ensureQueryData(expensesQueryOptions()),
   head: () => ({
     meta: [
       { title: "Work Expenses | SoloLedger" },
@@ -29,6 +30,7 @@ function ExpensesPage() {
   const { data: expenses } = useSuspenseQuery(expensesQueryOptions());
   const deleteExpense = useDeleteExpenseMutation();
   const [selectedCategory, setSelectedCategory] = useState<ExpenseCategory | "all">("all");
+  const [editingExpense, setEditingExpense] = useState<ExpenseListItem | null>(null);
 
   const filteredExpenses = useMemo(() => {
     if (selectedCategory === "all") {
@@ -49,7 +51,7 @@ function ExpensesPage() {
 
   return (
     <Container>
-      <div className="flex flex-wrap items-center justify-between gap-4 mb-4">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Work Expenses</h1>
           <p className="text-sm text-muted-foreground">
@@ -62,7 +64,7 @@ function ExpensesPage() {
 
       {/* Category Filter Pills + Summary */}
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex flex-wrap gap-1.5 mb-3">
+        <div className="mb-3 flex flex-wrap gap-1.5">
           <Button
             type="button"
             size="sm"
@@ -156,21 +158,29 @@ function ExpensesPage() {
                         {formatCurrency(exp.deductibleCents)}
                       </td>
                       <td className="px-4 py-3 text-right">
-                        <Button
-                          type="button"
-                          size="icon"
-                          variant="ghost"
-                          className="h-8 w-8 text-muted-foreground hover:text-destructive"
-                          disabled={deleteExpense.isPending}
-                          onClick={() =>
-                            deleteExpense.mutate(exp.id, {
-                              onSuccess: () => null,
-                              onError: () => null,
-                            })}
-                          aria-label="Delete expense"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
+                        <div className="inline-flex items-center justify-end gap-1">
+                          <Button
+                            type="button"
+                            size="icon"
+                            variant="ghost"
+                            className="h-8 w-8 text-muted-foreground hover:text-foreground"
+                            onClick={() => setEditingExpense(exp)}
+                            aria-label="Edit expense"
+                          >
+                            <Pencil className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            type="button"
+                            size="icon"
+                            variant="ghost"
+                            className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                            disabled={deleteExpense.isPending}
+                            onClick={() => deleteExpense.mutate(exp.id)}
+                            aria-label="Delete expense"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
                       </td>
                     </tr>
                   ))
@@ -178,6 +188,15 @@ function ExpensesPage() {
           </tbody>
         </table>
       </div>
+
+      <EditExpenseSheet
+        key={editingExpense?.id ?? "closed"}
+        expense={editingExpense}
+        onOpenChange={(open) => {
+          if (!open)
+            setEditingExpense(null);
+        }}
+      />
     </Container>
   );
 }

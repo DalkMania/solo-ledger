@@ -182,4 +182,131 @@ describe("invoices & 1099 Stats API", () => {
     expect(viewRes.status).toBe(200);
     expect(viewRes.headers.get("content-type")).toContain("application/pdf");
   });
+  it("updates an unpaid invoice and recalculates totals and line items", async () => {
+    const clientRes = await client.api.clients.$post({
+      json: {
+        name: "Editable Client",
+        email: "edit@client.test",
+        billingType: "hourly",
+        defaultRateCents: 15000,
+        paymentTermsDays: 15,
+      },
+    });
+    if (clientRes.status !== 201)
+      throw new Error("Expected 201");
+    const createdClient = await clientRes.json();
+
+    const createRes = await client.api.invoices.$post({
+      json: {
+        clientId: createdClient.id,
+        invoiceNumber: "INV-2026-0050",
+        status: "sent",
+        issueDate: "2026-05-01",
+        dueDate: "2026-05-16",
+        taxRateBps: 3000,
+        lineItems: [
+          {
+            billingType: "hourly",
+            description: "Initial Scope",
+            quantity: 10,
+            unitPriceCents: 15000,
+          },
+        ],
+      },
+    });
+    if (createRes.status !== 201)
+      throw new Error("Expected 201");
+    const created = await createRes.json();
+
+    const patchRes = await client.api.invoices[":id"].$patch({
+      param: { id: created.id },
+      json: {
+        clientId: createdClient.id,
+        invoiceNumber: "INV-2026-0050",
+        status: "sent",
+        issueDate: "2026-05-01",
+        dueDate: "2026-05-31",
+        taxRateBps: 3000,
+        paymentTerms: "Due in {{DAYS}} days",
+        lineItems: [
+          {
+            billingType: "hourly",
+            description: "Expanded Scope",
+            quantity: 12,
+            unitPriceCents: 15000,
+          },
+        ],
+      },
+    });
+
+    expect(patchRes.status).toBe(200);
+    if (patchRes.status !== 200)
+      throw new Error("Expected 200");
+    const updated = await patchRes.json();
+    expect(updated.subtotalCents).toBe(180000);
+    expect(updated.taxReserveCents).toBe(54000);
+    expect(updated.paymentTerms).toBe("Due in 30 days");
+    expect(updated.lineItems).toHaveLength(1);
+    expect(updated.lineItems[0]?.description).toBe("Expanded Scope");
+  });
+
+  it("rejects edits to a paid invoice with 400 Bad Request", async () => {
+    const clientRes = await client.api.clients.$post({
+      json: {
+        name: "Locked Client",
+        email: "locked@client.test",
+        billingType: "flat",
+        defaultRateCents: 200000,
+        paymentTermsDays: 10,
+      },
+    });
+    if (clientRes.status !== 201)
+      throw new Error("Expected 201");
+    const createdClient = await clientRes.json();
+
+    const createRes = await client.api.invoices.$post({
+      json: {
+        clientId: createdClient.id,
+        invoiceNumber: "INV-2026-0051",
+        status: "paid",
+        issueDate: "2026-06-01",
+        dueDate: "2026-06-11",
+        taxRateBps: 3000,
+        paidDate: "2026-06-10",
+        lineItems: [
+          {
+            billingType: "flat",
+            description: "Fixed Deliverable",
+            quantity: 1,
+            unitPriceCents: 200000,
+          },
+        ],
+      },
+    });
+    if (createRes.status !== 201)
+      throw new Error("Expected 201");
+    const created = await createRes.json();
+
+    const patchRes = await client.api.invoices[":id"].$patch({
+      param: { id: created.id },
+      json: {
+        clientId: createdClient.id,
+        invoiceNumber: "INV-2026-0051",
+        status: "paid",
+        issueDate: "2026-06-01",
+        dueDate: "2026-06-11",
+        taxRateBps: 3000,
+        lineItems: [
+          {
+            billingType: "flat",
+            description: "Tampered Deliverable",
+            quantity: 1,
+            unitPriceCents: 100000,
+          },
+        ],
+      },
+    });
+
+    expect(patchRes.status).toBe(400);
+  });
 });

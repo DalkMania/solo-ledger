@@ -9,6 +9,7 @@ const router = createRouter()
   .openapi(routes.list, handlers.list)
   .openapi(routes.create, handlers.create)
   .openapi(routes.getOne, handlers.getOne)
+  .openapi(routes.update, handlers.update)
   .openapi(routes.updateStatus, handlers.updateStatus)
   .openapi(routes.generatePdf, handlers.generatePdf);
 

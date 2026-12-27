@@ -1,13 +1,17 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { useMemo, useState } from "react";
+
+import type { ClientListItem } from "@/lib/queries";
 
 import { Container } from "@/components/layout/container";
 import { DataTable } from "@/components/ui/data-table";
-import { clientColumns } from "@/features/clients/client-columns";
+import { createClientColumns } from "@/features/clients/client-columns";
 import { CreateClientSheet } from "@/features/clients/create-client-sheet";
+import { EditClientSheet } from "@/features/clients/edit-client-sheet";
 import { clientsQueryOptions, useClientsQuery } from "@/lib/queries";
 
 export const Route = createFileRoute("/clients")({
-  loader: ({ context }) => context.queryClient.query(clientsQueryOptions()),
+  loader: ({ context }) => context.queryClient.ensureQueryData(clientsQueryOptions()),
   head: () => ({
     meta: [
       { title: "Clients | SoloLedger" },
@@ -22,6 +26,9 @@ export const Route = createFileRoute("/clients")({
 
 function ClientsPage() {
   const { data: clients = [], isLoading } = useClientsQuery();
+  const [editingClient, setEditingClient] = useState<ClientListItem | null>(null);
+
+  const columns = useMemo(() => createClientColumns(setEditingClient), []);
 
   return (
     <Container>
@@ -43,7 +50,7 @@ function ClientsPage() {
             )
           : (
               <DataTable
-                columns={clientColumns}
+                columns={columns}
                 data={clients}
                 searchColumn="name"
                 searchPlaceholder="Filter clients by name..."
@@ -53,6 +60,14 @@ function ClientsPage() {
                 emptyMessage="No clients yet. Click 'Add Client' to get started."
               />
             )}
+
+        <EditClientSheet
+          client={editingClient}
+          onOpenChange={(open) => {
+            if (!open)
+              setEditingClient(null);
+          }}
+        />
       </div>
     </Container>
   );
