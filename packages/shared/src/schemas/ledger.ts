@@ -17,6 +17,8 @@ export const clientFormSchema = z.object({
   billingType: z.enum(BILLING_TYPES),
   rateDollars: z.number().min(0, "Rate must be 0 or greater"),
   paymentTermsDays: z.number().int().min(0).max(180),
+  paymentInstructions: z.string().max(2000).optional(),
+  paymentTerms: z.string().max(2000).optional(),
 });
 
 export type ClientFormValues = z.infer<typeof clientFormSchema>;
@@ -35,6 +37,8 @@ export const invoiceFormSchema = z.object({
   dueDate: z.string().min(1, "Due date is required"),
   taxRatePercent: z.number().min(0).max(100),
   lineItems: z.array(lineItemFormSchema).min(1, "At least one line item is required"),
+  paymentInstructions: z.string().max(2000).optional(),
+  paymentTerms: z.string().max(2000).optional(),
 });
 
 export type InvoiceFormValues = z.infer<typeof invoiceFormSchema>;

@@ -1,3 +1,4 @@
+import type { TextPreset } from "@solo-ledger/shared";
 import type { SubmitEvent } from "react";
 
 import { useSuspenseQuery } from "@tanstack/react-query";
@@ -6,12 +7,15 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { Container } from "@/components/layout/container";
+import { PaymentTermsSelect } from "@/components/shared/payment-terms-select";
+import { TextPresetManager } from "@/components/shared/text-preset-manager";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { settingsQueryOptions, useUpdateSettingsMutation } from "@/lib/queries";
 
 export const Route = createFileRoute("/settings")({
-  loader: ({ context }) => context.queryClient.query(settingsQueryOptions()),
+  loader: ({ context }) => context.queryClient.ensureQueryData(settingsQueryOptions()),
   head: () => ({
     meta: [
       { title: "Settings | SoloLedger" },
@@ -36,12 +40,37 @@ function SettingsPage() {
   const [taxRatePercent, setTaxRatePercent] = useState(
     String(settings.defaultTaxRateBps / 100),
   );
-  const [paymentTermsDays, setPaymentTermsDays] = useState(
-    String(settings.defaultPaymentTermsDays),
+  const [paymentTermsDays, setPaymentTermsDays] = useState<number>(
+    settings.defaultPaymentTermsDays,
   );
   const [paymentInstructions, setPaymentInstructions] = useState(
     settings.paymentInstructions ?? "",
   );
+  const [defaultPaymentTerms, setDefaultPaymentTerms] = useState(
+    settings.defaultPaymentTerms ?? "",
+  );
+  const [paymentInstructionPresets, setPaymentInstructionPresets] = useState<TextPreset[]>(
+    settings.paymentInstructionPresets ?? [],
+  );
+  const [paymentTermPresets, setPaymentTermPresets] = useState<TextPreset[]>(
+    settings.paymentTermPresets ?? [],
+  );
+
+  function handleInstructionPresetsChange(next: TextPreset[]) {
+    setPaymentInstructionPresets(next);
+    const defaultPreset = next.find(p => p.isDefault);
+    if (defaultPreset) {
+      setPaymentInstructions(defaultPreset.content);
+    }
+  }
+
+  function handleTermPresetsChange(next: TextPreset[]) {
+    setPaymentTermPresets(next);
+    const defaultPreset = next.find(p => p.isDefault);
+    if (defaultPreset) {
+      setDefaultPaymentTerms(defaultPreset.content);
+    }
+  }
 
   function handleSubmit(e: SubmitEvent) {
     e.preventDefault();
@@ -50,11 +79,6 @@ function SettingsPage() {
     const defaultTaxRateBps = Number.isFinite(parsedPercent)
       ? Math.round(parsedPercent * 100)
       : 3000;
-
-    const parsedTerms = Number(paymentTermsDays);
-    const defaultPaymentTermsDays = Number.isFinite(parsedTerms)
-      ? Math.max(0, Math.min(180, Math.round(parsedTerms)))
-      : 30;
 
     updateSettings.mutate(
       {
@@ -68,8 +92,11 @@ function SettingsPage() {
         state: state.trim() || null,
         postalCode: postalCode.trim() || null,
         defaultTaxRateBps,
-        defaultPaymentTermsDays,
+        defaultPaymentTermsDays: paymentTermsDays,
         paymentInstructions: paymentInstructions.trim() || null,
+        defaultPaymentTerms: defaultPaymentTerms.trim() || null,
+        paymentInstructionPresets,
+        paymentTermPresets,
       },
       {
         onSuccess: () => {
@@ -193,7 +220,7 @@ function SettingsPage() {
         </section>
 
         {/* Invoice & Tax Defaults */}
-        <section className="space-y-4 rounded-lg border bg-card p-6">
+        <section className="space-y-6 rounded-lg border bg-card p-6">
           <h2 className="text-base font-semibold">Invoice &amp; 1099 Tax Defaults</h2>
 
           <div className="grid gap-4 sm:grid-cols-2">
@@ -213,29 +240,71 @@ function SettingsPage() {
 
             <div className="space-y-1.5">
               <label className="text-xs font-medium text-muted-foreground">
-                Default Payment Terms (Days)
+                Default Payment Terms
               </label>
-              <Input
-                type="number"
-                min="0"
-                max="180"
+              <PaymentTermsSelect
                 value={paymentTermsDays}
-                onChange={e => setPaymentTermsDays(e.target.value)}
+                onChange={setPaymentTermsDays}
               />
             </div>
 
             <div className="space-y-1.5 sm:col-span-2">
               <label className="text-xs font-medium text-muted-foreground">
-                Payment Instructions (ACH, Zelle, Wire, etc.)
+                Default Payment Instructions (
+                {"{{PAYMENT_INSTRUCTIONS}}"}
+                )
               </label>
-              <textarea
+              <Textarea
                 rows={3}
                 value={paymentInstructions}
                 onChange={e => setPaymentInstructions(e.target.value)}
-                placeholder="ACH Routing: ... | Account: ... | Zelle: jane@example.com"
-                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                placeholder={"ACH Routing: ...\nAccount: ...\nZelle: jane@example.com"}
               />
             </div>
+
+            <div className="space-y-1.5 sm:col-span-2">
+              <label className="text-xs font-medium text-muted-foreground">
+                Default Payment Terms Text (
+                {"{{PAYMENT_TERMS}}"}
+                {" "}
+                — supports
+                {" "}
+                {"{{DAYS}}"}
+                ,
+                {" "}
+                {"{{DUE_DATE}}"}
+                ,
+                {" "}
+                {"{{INVOICE_NUMBER}}"}
+                )
+              </label>
+              <Textarea
+                rows={2}
+                value={defaultPaymentTerms}
+                onChange={e => setDefaultPaymentTerms(e.target.value)}
+                placeholder="Payment is due within {{DAYS}} days from the issue date of this invoice."
+              />
+            </div>
+          </div>
+
+          <div className="grid gap-4 lg:grid-cols-2">
+            <TextPresetManager
+              title="Payment Instruction Presets"
+              description="Save multiple payment methods (ACH, Wire, Zelle) to pick per client or invoice."
+              placeholderLabel="Preset name (e.g., Domestic ACH)"
+              placeholderContent={"ACH Routing: 111000025\nAccount: 987654321"}
+              presets={paymentInstructionPresets}
+              onChange={handleInstructionPresetsChange}
+            />
+
+            <TextPresetManager
+              title="Payment Terms Presets"
+              description="Save reusable terms templates with {{DAYS}}, {{DUE_DATE}}, or {{INVOICE_NUMBER}}."
+              placeholderLabel="Preset name (e.g., Standard Net Terms)"
+              placeholderContent="Payment is due within {{DAYS}} days from the issue date of this invoice."
+              presets={paymentTermPresets}
+              onChange={handleTermPresetsChange}
+            />
           </div>
         </section>
 

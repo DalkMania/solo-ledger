@@ -6,17 +6,21 @@ import { Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 
+import { PaymentTermsSelect } from "@/components/shared/payment-terms-select";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { Textarea } from "@/components/ui/textarea";
 import { useCreateClientMutation, useSettingsQuery } from "@/lib/queries";
 
 export function CreateClientSheet() {
   const [open, setOpen] = useState(false);
   const { data: settings } = useSettingsQuery();
   const defaultTermsDays = settings?.defaultPaymentTermsDays ?? 10;
+  const instructionPresets = settings?.paymentInstructionPresets ?? [];
+  const termPresets = settings?.paymentTermPresets ?? [];
 
   const {
     register,
@@ -39,6 +43,8 @@ export function CreateClientSheet() {
       billingType: "hourly",
       rateDollars: 150,
       paymentTermsDays: defaultTermsDays,
+      paymentInstructions: "",
+      paymentTerms: "",
     },
   });
 
@@ -84,6 +90,8 @@ export function CreateClientSheet() {
               billingType: values.billingType,
               defaultRateCents: Math.round(values.rateDollars * 100),
               paymentTermsDays: values.paymentTermsDays,
+              paymentInstructions: values.paymentInstructions?.trim() || null,
+              paymentTerms: values.paymentTerms?.trim() || null,
             }),
           )}
           className="mt-6 space-y-4"
@@ -182,15 +190,83 @@ export function CreateClientSheet() {
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="paymentTermsDays">Payment Terms (Days)</Label>
-              <Input
-                id="paymentTermsDays"
-                type="number"
-                min="0"
-                max="180"
-                {...register("paymentTermsDays", { valueAsNumber: true })}
+              <Label htmlFor="paymentTermsDays">Payment Terms</Label>
+              <Controller
+                control={control}
+                name="paymentTermsDays"
+                render={({ field }) => (
+                  <PaymentTermsSelect
+                    id="paymentTermsDays"
+                    value={field.value}
+                    onChange={field.onChange}
+                  />
+                )}
               />
             </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <Label htmlFor="clientPaymentInstructions">Payment Instructions Override (Optional)</Label>
+              {instructionPresets.length > 0 && (
+                <Select
+                  onValueChange={(presetId) => {
+                    const found = instructionPresets.find(p => p.id === presetId);
+                    if (found)
+                      setValue("paymentInstructions", found.content);
+                  }}
+                >
+                  <SelectTrigger className="h-7 w-44 text-xs">
+                    <SelectValue placeholder="Load preset..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {instructionPresets.map(p => (
+                      <SelectItem key={p.id} value={p.id} label={p.label}>
+                        {p.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            </div>
+            <Textarea
+              id="clientPaymentInstructions"
+              rows={2}
+              placeholder="Leave blank to use global Settings default"
+              {...register("paymentInstructions")}
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <Label htmlFor="clientPaymentTerms">Payment Terms Override (Optional)</Label>
+              {termPresets.length > 0 && (
+                <Select
+                  onValueChange={(presetId) => {
+                    const found = termPresets.find(p => p.id === presetId);
+                    if (found)
+                      setValue("paymentTerms", found.content);
+                  }}
+                >
+                  <SelectTrigger className="h-7 w-44 text-xs">
+                    <SelectValue placeholder="Load preset..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {termPresets.map(p => (
+                      <SelectItem key={p.id} value={p.id} label={p.label}>
+                        {p.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            </div>
+            <Textarea
+              id="clientPaymentTerms"
+              rows={2}
+              placeholder="Leave blank to use global Settings default (supports {{DAYS}})"
+              {...register("paymentTerms")}
+            />
           </div>
 
           <div className="flex justify-end gap-2 border-t pt-4">

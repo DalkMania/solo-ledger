@@ -1,16 +1,24 @@
 import type { InvoiceFormValues } from "@solo-ledger/shared";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { addDaysToIsoDate, calculateSubtotalCents, calculateTaxReserveCents, invoiceFormSchema } from "@solo-ledger/shared";
+import {
+  addDaysToIsoDate,
+  calculateSubtotalCents,
+  calculateTaxReserveCents,
+  invoiceFormSchema,
+  resolveInvoiceTemplateText,
+} from "@solo-ledger/shared";
 import { Plus, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Controller, useFieldArray, useForm } from "react-hook-form";
 
+import { PaymentTermsSelect } from "@/components/shared/payment-terms-select";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { Textarea } from "@/components/ui/textarea";
 import { formatCurrency } from "@/lib/format";
 import {
   useClientsQuery,
@@ -38,6 +46,7 @@ function getNextInvoiceNumber(invoices: Array<{ invoiceNumber: string }>, year: 
 export function CreateInvoiceSheet() {
   const [open, setOpen] = useState(false);
   const [initialToday] = useState(() => new Date().toISOString().slice(0, 10));
+  const [termsDaysOverride, setTermsDaysOverride] = useState<number | null>(null);
 
   const { data: clients = [] } = useClientsQuery();
   const { data: invoices = [] } = useInvoicesQuery();
@@ -47,6 +56,8 @@ export function CreateInvoiceSheet() {
     ? settings.defaultTaxRateBps / 100
     : 30;
   const defaultTermsDays = settings?.defaultPaymentTermsDays ?? 10;
+  const instructionPresets = settings?.paymentInstructionPresets ?? [];
+  const termPresets = settings?.paymentTermPresets ?? [];
 
   const nextInvoiceNumber = useMemo(
     () => getNextInvoiceNumber(invoices, initialToday.slice(0, 4)),
@@ -69,6 +80,8 @@ export function CreateInvoiceSheet() {
       issueDate: initialToday,
       dueDate: addDaysToIsoDate(initialToday, defaultTermsDays),
       taxRatePercent: defaultTaxPercent,
+      paymentInstructions: settings?.paymentInstructions ?? "",
+      paymentTerms: settings?.defaultPaymentTerms ?? "",
       lineItems: [
         {
           billingType: "hourly",
@@ -82,9 +95,14 @@ export function CreateInvoiceSheet() {
 
   const watchedItems = watch("lineItems");
   const watchedTaxPercent = watch("taxRatePercent");
+  const watchedIssueDate = watch("issueDate");
+  const watchedDueDate = watch("dueDate");
+  const watchedInvoiceNumber = watch("invoiceNumber");
+  const watchedPaymentTerms = watch("paymentTerms");
   const selectedClientId = watch("clientId");
   const selectedClient = clients.find(c => c.id === selectedClientId);
-  const activeTermsDays = selectedClient?.paymentTermsDays ?? defaultTermsDays;
+
+  const effectiveTermsDays = termsDaysOverride ?? selectedClient?.paymentTermsDays ?? defaultTermsDays;
 
   useEffect(() => {
     if (!dirtyFields.invoiceNumber) {
@@ -99,25 +117,65 @@ export function CreateInvoiceSheet() {
   }, [defaultTaxPercent, dirtyFields.taxRatePercent, setValue]);
 
   useEffect(() => {
-    if (!dirtyFields.dueDate && !selectedClient) {
-      setValue("dueDate", addDaysToIsoDate(watch("issueDate") || initialToday, defaultTermsDays));
+    if (!dirtyFields.dueDate) {
+      setValue("dueDate", addDaysToIsoDate(watchedIssueDate || initialToday, effectiveTermsDays));
     }
   }, [
-    defaultTermsDays,
     dirtyFields.dueDate,
+    effectiveTermsDays,
     initialToday,
-    selectedClient,
     setValue,
-    watch,
+    watchedIssueDate,
   ]);
 
+  useEffect(() => {
+    if (!dirtyFields.paymentInstructions && !selectedClient && settings?.paymentInstructions) {
+      setValue("paymentInstructions", settings.paymentInstructions);
+    }
+  }, [
+    dirtyFields.paymentInstructions,
+    selectedClient,
+    setValue,
+    settings?.paymentInstructions,
+  ]);
+
+  useEffect(() => {
+    if (!dirtyFields.paymentTerms && !selectedClient && settings?.defaultPaymentTerms) {
+      setValue("paymentTerms", settings.defaultPaymentTerms);
+    }
+  }, [
+    dirtyFields.paymentTerms,
+    selectedClient,
+    setValue,
+    settings?.defaultPaymentTerms,
+  ]);
+
+  const resolvedTermsPreview = useMemo(
+    () =>
+      resolveInvoiceTemplateText(watchedPaymentTerms, {
+        issueDate: watchedIssueDate || initialToday,
+        dueDate: watchedDueDate || initialToday,
+        invoiceNumber: watchedInvoiceNumber,
+      }),
+    [
+      initialToday,
+      watchedDueDate,
+      watchedInvoiceNumber,
+      watchedIssueDate,
+      watchedPaymentTerms,
+    ],
+  );
+
   const createInvoice = useCreateInvoiceMutation(() => {
+    setTermsDaysOverride(null);
     reset({
       clientId: "",
       invoiceNumber: nextInvoiceNumber,
       issueDate: initialToday,
       dueDate: addDaysToIsoDate(initialToday, defaultTermsDays),
       taxRatePercent: defaultTaxPercent,
+      paymentInstructions: settings?.paymentInstructions ?? "",
+      paymentTerms: settings?.defaultPaymentTerms ?? "",
       lineItems: [
         {
           billingType: "hourly",
@@ -161,7 +219,7 @@ export function CreateInvoiceSheet() {
       <SheetContent className="w-full overflow-y-auto p-6 sm:max-w-2xl! sm:p-8">
         <SheetHeader>
           <SheetTitle>Create New Invoice</SheetTitle>
-          <SheetDescription>Select a client to auto-populate their billing type and default rate.</SheetDescription>
+          <SheetDescription>Select a client to auto-populate their billing type, rates, and payment presets.</SheetDescription>
         </SheetHeader>
 
         <form
@@ -173,6 +231,8 @@ export function CreateInvoiceSheet() {
               issueDate: values.issueDate,
               dueDate: values.dueDate,
               taxRateBps: Math.round(values.taxRatePercent * 100),
+              paymentInstructions: values.paymentInstructions?.trim() || null,
+              paymentTerms: values.paymentTerms?.trim() || null,
               notes: null,
               lineItems: values.lineItems.map(item => ({
                 billingType: item.billingType,
@@ -200,10 +260,19 @@ export function CreateInvoiceSheet() {
                       if (!nextClientId)
                         return;
                       field.onChange(nextClientId);
+                      setTermsDaysOverride(null);
                       const match = clients.find(c => c.id === nextClientId);
                       if (match) {
                         const clientTerms = match.paymentTermsDays ?? defaultTermsDays;
-                        setValue("dueDate", addDaysToIsoDate(watch("issueDate") || initialToday, clientTerms));
+                        setValue("dueDate", addDaysToIsoDate(watchedIssueDate || initialToday, clientTerms));
+                        setValue(
+                          "paymentInstructions",
+                          match.paymentInstructions ?? settings?.paymentInstructions ?? "",
+                        );
+                        setValue(
+                          "paymentTerms",
+                          match.paymentTerms ?? settings?.defaultPaymentTerms ?? "",
+                        );
 
                         if (fields.length > 0) {
                           setValue("lineItems.0.billingType", match.billingType);
@@ -238,7 +307,7 @@ export function CreateInvoiceSheet() {
             </div>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <div className="space-y-1.5">
               <Label htmlFor="issueDate">Issue Date</Label>
               <Input
@@ -248,7 +317,7 @@ export function CreateInvoiceSheet() {
                   onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
                     const nextDate = e.target.value;
                     if (nextDate) {
-                      setValue("dueDate", addDaysToIsoDate(nextDate, activeTermsDays));
+                      setValue("dueDate", addDaysToIsoDate(nextDate, effectiveTermsDays));
                     }
                   },
                 })}
@@ -256,12 +325,19 @@ export function CreateInvoiceSheet() {
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="dueDate">
-                Due Date (+
-                {activeTermsDays}
-                d)
-              </Label>
+              <Label htmlFor="termsPreset">Payment Terms</Label>
+              <PaymentTermsSelect
+                id="termsPreset"
+                value={effectiveTermsDays}
+                onChange={(nextDays) => {
+                  setTermsDaysOverride(nextDays);
+                  setValue("dueDate", addDaysToIsoDate(watchedIssueDate || initialToday, nextDays));
+                }}
+              />
+            </div>
 
+            <div className="space-y-1.5">
+              <Label htmlFor="dueDate">Due Date</Label>
               <Input id="dueDate" type="date" {...register("dueDate")} />
             </div>
 
@@ -291,7 +367,6 @@ export function CreateInvoiceSheet() {
 
                 return (
                   <div key={fieldItem.id} className="space-y-3 rounded-xl border bg-muted/20 p-4">
-                    {/* Row 1: Full-width Description + Remove Button */}
                     <div className="flex items-end gap-2">
                       <div className="flex-1 space-y-1.5">
                         <Label className="text-xs text-muted-foreground">
@@ -319,7 +394,6 @@ export function CreateInvoiceSheet() {
                       </Button>
                     </div>
 
-                    {/* Row 2: Billing Type + Qty/Hours + Rate/Price */}
                     <div className="grid grid-cols-3 gap-3">
                       <div className="space-y-1.5">
                         <Label className="text-xs text-muted-foreground">Type</Label>
@@ -411,6 +485,80 @@ export function CreateInvoiceSheet() {
                 /5)
               </Button>
             )}
+          </div>
+
+          {/* Payment Instructions & Terms Overrides */}
+          <div className="space-y-4">
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <Label htmlFor="invoicePaymentInstructions">Payment Instructions</Label>
+                {instructionPresets.length > 0 && (
+                  <Select
+                    onValueChange={(presetId) => {
+                      const found = instructionPresets.find(p => p.id === presetId);
+                      if (found)
+                        setValue("paymentInstructions", found.content);
+                    }}
+                  >
+                    <SelectTrigger className="h-7 w-44 text-xs">
+                      <SelectValue placeholder="Load preset..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {instructionPresets.map(p => (
+                        <SelectItem key={p.id} value={p.id} label={p.label}>
+                          {p.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+              </div>
+              <Textarea
+                id="invoicePaymentInstructions"
+                rows={2}
+                placeholder="Payment instructions stamped onto this invoice"
+                {...register("paymentInstructions")}
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <Label htmlFor="invoicePaymentTerms">Payment Terms</Label>
+                {termPresets.length > 0 && (
+                  <Select
+                    onValueChange={(presetId) => {
+                      const found = termPresets.find(p => p.id === presetId);
+                      if (found)
+                        setValue("paymentTerms", found.content);
+                    }}
+                  >
+                    <SelectTrigger className="h-7 w-44 text-xs">
+                      <SelectValue placeholder="Load preset..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {termPresets.map(p => (
+                        <SelectItem key={p.id} value={p.id} label={p.label}>
+                          {p.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+              </div>
+              <Textarea
+                id="invoicePaymentTerms"
+                rows={2}
+                placeholder="Payment is due within {{DAYS}} days from the issue date."
+                {...register("paymentTerms")}
+              />
+              {resolvedTermsPreview && resolvedTermsPreview !== watchedPaymentTerms && (
+                <p className="text-xs text-muted-foreground">
+                  Preview:
+                  {" "}
+                  <span className="text-foreground">{resolvedTermsPreview}</span>
+                </p>
+              )}
+            </div>
           </div>
 
           {/* Preview Totals & Submit */}

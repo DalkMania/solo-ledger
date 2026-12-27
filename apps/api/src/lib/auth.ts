@@ -20,7 +20,7 @@ export function createAuth(db: Database) {
       enabled: true,
     },
     rateLimit: {
-      enabled: env.NODE_ENV !== "test",
+      enabled: env.NODE_ENV !== "test" && env.NODE_ENV !== "development",
       window: 60,
       max: 20,
     },
