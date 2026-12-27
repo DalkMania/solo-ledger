@@ -140,7 +140,7 @@ function LoginPage() {
           </div>
         </div>
       </div>
-      <div className="relative hidden bg-muted lg:block">
+      <div className="relative hidden bg-muted lg:block after:absolute after:inset-0 after:bg-linear-to-t after:from-black/80 after:via-black/65">
         <Image
           src="./markus-spiske-DsEo4VMaktU-unsplash.jpg"
           layout="fullWidth"
