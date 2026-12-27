@@ -11,40 +11,41 @@ SoloLedger is built for independent contractors who want instant visibility into
 - **1099 Cash-Basis Tax & Income Dashboard:** Tracks total billed, collected gross income (recognized by `paidDate`), deductible Schedule C expenses, net taxable profit, safe-to-spend net earnings, and automated tax reserves (`basis points` precision), visualized with **Recharts** and grouped into **IRS 1040-ES quarterly windows** (`Q1`–`Q4`) with active deadline and overdue invoice alerts.
 - **Hourly & Flat-Rate Invoicing with Overdue Tracking:** Supports both hourly and flat-rate billing at the client and line-item level with client/settings default auto-fill, dynamic overdue status calculation (`dueDate < today`), sequential `INV-YYYY-NNNN` numbering, and `shadcn/ui` slide-over drawers + sortable/filterable **TanStack DataTables**.
 - **Schedule C Expense & Deduction Tracking:** Logs deductible business expenses with integer-cent amounts and `basis points` business-use percentages (`100%` software/hosting, partial-use equipment/meals), automatically lowering net profit and Form 1040-ES quarterly tax reserves.
-- **Configurable Sender Profile & Defaults:** Stores your business/sender details, address, payment instructions, default tax reserve rate, and payment terms in SQLite so generated invoices stay self-contained without hardcoded template text.
+- **Configurable Sender Profile & Reusable Payment Presets:** Stores your business details, tax reserve rate, payment terms, and named **Payment Instructions** and **Payment Terms** presets (supporting dynamic `{{DAYS}}`, `{{DUE_DATE}}`, and `{{INVOICE_NUMBER}}` tokens) that cascade from Settings -> Client -> Invoice snapshots.
 - **Google Docs Template -> Local PDF Pipeline:** Populates a styled Google Docs invoice template via the Google Docs & Drive APIs, exports a single-page PDF to local disk, streams it directly in the browser, and restores template placeholders using recursive structural document coordinates.
 - **End-to-End Type Safety without Codegen:** Single-source-of-truth **Drizzle ORM** + **Zod** schemas in `@solo-ledger/shared` power **OpenAPI 3.1** validation, interactive **Scalar** API documentation, `react-hook-form` validation, and a typed **Hono RPC** client (`@solo-ledger/api-client`) prefetched via **TanStack Start** & **TanStack Query** SSR loaders.
 - **Single-Owner Authentication:** Better Auth + Drizzle SQLite session cookies + `OWNER_EMAIL` registration lock.
 - **Year-End Schedule C CSV Export:** Downloads an accountant-ready CSV (`GET /api/stats/export?year=YYYY`) summarizing collected 1099 income, deductible Schedule C expenses, net profit, and quarterly tax set-asides.
-- **Dual-Mode Local or Cloud Hosting:** Runs offline against local SQLite (`file:local.db`) and disk PDFs, or switches via environment variables to remote **Turso** (`libsql://`), inline JSON Google credentials, and stateless PDF streaming.
+- **Dual-Mode Local or Serverless Hosting:** Runs offline against local SQLite (`file:local.db`) and disk PDFs (`STORAGE_DRIVER=local`), or deploys to **Netlify Functions + Turso (`libsql://`) + Netlify Blobs** (`STORAGE_DRIVER=netlify-blobs`) under a single custom domain.
 
 ---
 
 ## Architecture Overview
 
 ```text
-+----------------------------------------------------------------------+
++-----------------------------------------------------------------------+
 
-|                   apps/web (TanStack Start + React)                  |
-|   SSR Intent Loaders • TanStack Query & Table • shadcn/ui (Base UI)  |
-+----------------------------------+-----------------------------------+
-                                   |  Typed Hono RPC (hc<AppType>)
-                                   |  SSR API_URL / Vite /api proxy -> :8787
-                                   v
-+----------------------------------+-----------------------------------+
+|                    Frontend: TanStack Start & React                   |
+|        SSR Loaders • TanStack Query & Table • shadcn/ui (Base UI)     |
++-----------------------------------+-----------------------------------+
+                                    | Typed RPC Client
+                                    | Local Proxy or Same-Origin /api/*
+                                    v
++-----------------------------------+-----------------------------------+
 
-|                     apps/api (OpenAPIHono + Node)                    |
-|   Zod OpenAPI Validation • Scalar API Reference (/reference)         |
-+----------------------------------+-----------------------------------+
+|                      Backend: OpenAPIHono & Node                      |
+|           Zod Validation • Scalar API Reference (/reference)          |
++-----------------------------------+-----------------------------------+
 
-|      Drizzle ORM + libSQL        |       Adapter Interfaces          |
-|   SQLite (local.db) / Turso      |  DocumentGenerator • PdfStorage   |
-+----------------------------------+-----------------+-----------------+
-                                                     |
-                                     +---------------+---------------+
-                                     v                               v
-                           Google Docs & Drive             Local Filesystem
-                        (Template -> PDF Export)       (./generated-invoices/*.pdf)
+|      Database Layer (libSQL)      |         Storage & Doc Ports       |
+|   Local SQLite or Cloud Turso     |     DocGenerator • PdfStorage     |
++-----------------------------------+-----------------+-----------------+
+                                                      |
+                                      +---------------+---------------+
+                                      v                               v
+                            Google Docs & Drive             Pluggable Storage
+                         (In-Place PDF Export)       (Disk / Memory / Netlify Blobs)
+
 ```
 
 ### Monorepo Structure
@@ -52,15 +53,18 @@ SoloLedger is built for independent contractors who want instant visibility into
 ```text
 solo-ledger/
 ├── apps/
-│   ├── api/                 # OpenAPIHono server, Drizzle SQLite schema, & Google Docs/Drive adapters
+│   ├── api/                 # OpenAPIHono server, modular Drizzle SQLite schema, & Google Docs/Storage adapters
 │   └── web/                 # TanStack Start SSR + TanStack Query/Table + shadcn/ui + Recharts frontend
+├── netlify/
+│   └── functions/           # Serverless SSR (TanStack Start) & Hono API entrypoints
 ├── packages/
 │   ├── api-client/          # Typed Hono RPC client wrapper (hc<AppType>)
 │   ├── env/                 # Centralized Zod environment validation (@solo-ledger/env/api & /web)
 │   ├── eslint-config/       # Shared ESLint flat configuration
-│   └── shared/              # Pure domain math (cents/bps, IRS quarters, overdue logic) & shared Zod schemas
+│   └── shared/              # Pure domain math (cents/bps, IRS quarters, template tokens) & Zod schemas
 ├── docs/
-│   └── adr/                 # Architecture Decision Records (001–004)
+│   └── adr/                 # Architecture Decision Records (001–005)
+├── netlify.toml             # Netlify build, redirects (/api/* & /*), and esbuild function config
 └── .github/workflows/       # Automated CI checks (lint, typecheck, test, build)
 ```
 
@@ -74,6 +78,7 @@ Key design trade-offs are documented in [`docs/adr/`](./docs/adr/):
 2. **[ADR 002 — Integer-Cent Currency, Basis-Point Tax Rates, and Cash-Basis 1099 Math](./docs/adr/002-integer-cents-and-cash-basis-1099-math.md):** Why money is stored in integer cents, tax rates in basis points, and 1099 income is recognized strictly by `paidDate` across IRS 1040-ES periods.
 3. **[ADR 003 — In-Place Google Docs Template Population with Structural Coordinate Restoration](./docs/adr/003-google-docs-template-snapshot-pipeline.md):** How editing a shared template in place and restoring via recursive structural coordinates avoids Google Service Account `0 GB` storage quota limits and value-collision bugs.
 4. **[ADR 004 — Self-Hosted Single-Owner Auth with Better Auth](./docs/adr/004-single-owner-better-auth.md):** Why embedding Better Auth directly into the Hono API with a Drizzle SQLite adapter and an `OWNER_EMAIL` registration hook protects SSR routes and endpoints without external auth fees or third-party SaaS dependencies.
+5. **[ADR 005 — Dual-Mode Serverless Deployment on Netlify with Turso and Netlify Blobs](./docs/adr/005-netlify-serverless-deployment.md):** How pre-bundling TanStack Start SSR and Hono API functions with `esbuild` (`@libsql/client/web`) and persisting PDFs in Netlify Blobs delivers zero-cost, same-origin cloud hosting.
 
 ---
 
@@ -126,7 +131,7 @@ Place your Service Account JSON key at `service-account.json` in the repository 
 #### Supported Google Doc Template Placeholders
 
 - **Header / Metadata:** `{{INVOICE_NUMBER}}`, `{{ISSUE_DATE}}`, `{{DUE_DATE}}`
-- **Sender Details (from Settings):** `{{SENDER_NAME}}`, `{{SENDER_COMPANY}}`, `{{SENDER_EMAIL}}`, `{{SENDER_PHONE}}`, `{{SENDER_TAX_ID}}`, `{{SENDER_ADDRESS}}`, `{{SENDER_CITY}}`, `{{SENDER_STATE}}`, `{{SENDER_ZIP}}`, `{{PAYMENT_INSTRUCTIONS}}`
+- **Sender Details (from Settings):** `{{SENDER_NAME}}`, `{{SENDER_COMPANY}}`, `{{SENDER_EMAIL}}`, `{{SENDER_PHONE}}`, `{{SENDER_TAX_ID}}`, `{{SENDER_ADDRESS}}`, `{{SENDER_CITY}}`, `{{SENDER_STATE}}`, `{{SENDER_ZIP}}`, `{{PAYMENT_INSTRUCTIONS}}`, {{PAYMENT_TERMS}}
 - **Client Details:** `{{CLIENT_NAME}}`, `{{CLIENT_COMPANY}}`, `{{CLIENT_EMAIL}}`, `{{CLIENT_ADDRESS}}`, `{{CLIENT_CITY}}`, `{{CLIENT_STATE}}`, `{{CLIENT_ZIP}}`
 - **Line Items (Rows 1–5):** `{{ITEM_1_TITLE}}`, `{{ITEM_1_QTY}}`, `{{ITEM_1_PRICE}}`, `{{ITEM_1_AMOUNT}}` (through `ITEM_5_*`)
 - **Totals:** `{{SUBTOTAL}}`, `{{TOTAL}}`
