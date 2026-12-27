@@ -1,0 +1,11 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "paths": {
+      "@solo-ledger/env/api": ["./packages/env/src/api.ts"],
+      "@solo-ledger/env/web": ["./packages/env/src/web.ts"],
+      "@solo-ledger/shared": ["./packages/shared/src/index.ts"]
+    }
+  },
+  "include": ["netlify/**/*"]
+}
