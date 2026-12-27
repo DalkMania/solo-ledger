@@ -107,7 +107,9 @@ export class GoogleDocsGenerator implements DocumentGenerator {
       "{{SENDER_CITY}}": payload.senderCity ?? "",
       "{{SENDER_STATE}}": payload.senderState ?? "",
       "{{SENDER_ZIP}}": payload.senderZip ?? "",
-      "{{PAYMENT_INSTRUCTIONS}}": payload.paymentInstructions ?? "",
+      "{{PAYMENT_INSTRUCTIONS}}": (payload.paymentInstructions ?? "")
+        .replace(/\r\n/g, "\n")
+        .replace(/\n/g, "\v"),
       "{{CLIENT_NAME}}": payload.clientName,
       "{{CLIENT_COMPANY}}": payload.clientCompany ?? "",
       "{{CLIENT_EMAIL}}": payload.clientEmail,
