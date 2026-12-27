@@ -11,6 +11,8 @@ export default createConfig(
       "**/.nitro/**",
       "README.md",
       "__root.tsx",
+      ".netlify/**",
+      "**/migrations/**",
     ],
   },
   {
