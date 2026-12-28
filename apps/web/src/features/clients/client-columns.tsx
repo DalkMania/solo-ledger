@@ -100,7 +100,7 @@ export function createClientColumns(onEdit: (client: ClientListItem) => void): C
     },
     {
       id: "actions",
-      header: "",
+      header: "Actions",
       cell: ({ row }) => (
         <div className="flex justify-end">
           <Button
