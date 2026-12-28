@@ -96,8 +96,8 @@ export function DashboardPage() {
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
-            <div>
+          <div className="flex flex-col items-end gap-2">
+            <div className="flex flex-col gap-1">
               <span className="text-xs font-medium text-muted-foreground">Tax Year</span>
               <Select
                 value={String(year)}
@@ -126,12 +126,13 @@ export function DashboardPage() {
             <a
               href={`/api/stats/export?year=${year}`}
               download={`sololedger-schedule-c-${year}.csv`}
-              className={buttonVariants({ variant: "outline", size: "sm" })}
+              className={buttonVariants({ variant: "outline", size: "sm", className: "w-28 justify-center" })}
             >
               <Download className="mr-1.5 h-3.5 w-3.5" />
               Export CSV
             </a>
           </div>
+
         </div>
 
         {/* IRS 1040-ES Next-Deadline Banner */}
