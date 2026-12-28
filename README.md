@@ -9,7 +9,7 @@ SoloLedger is built for independent contractors who want instant visibility into
 ## Key Features
 
 - **1099 Cash-Basis Tax & Income Dashboard:** Tracks total billed, collected gross income (recognized by `paidDate`), deductible Schedule C expenses, net taxable profit, safe-to-spend net earnings, and automated tax reserves (`basis points` precision), visualized with **Recharts** and grouped into **IRS 1040-ES quarterly windows** (`Q1`–`Q4`) with active deadline and overdue invoice alerts.
-- **Hourly & Flat-Rate Invoicing with Overdue Tracking:** Supports both hourly and flat-rate billing at the client and line-item level with client/settings default auto-fill, dynamic overdue status calculation (`dueDate < today`), sequential `INV-YYYY-NNNN` numbering, and `shadcn/ui` slide-over drawers + sortable/filterable **TanStack DataTables**.
+- **Hourly & Flat-Rate Invoicing with Direct Email Delivery:** Supports hourly and flat-rate billing, full editing for unpaid invoices/clients/expenses, custom cash-basis pay dates, dynamic overdue detection, sequential `INV-YYYY-NNNN` numbering, cascading payment presets (`{{DAYS}}`, `{{DUE_DATE}}`), and one-click **Resend** email delivery with PDF attachments and overdue reminders.
 - **Schedule C Expense & Deduction Tracking:** Logs deductible business expenses with integer-cent amounts and `basis points` business-use percentages (`100%` software/hosting, partial-use equipment/meals), automatically lowering net profit and Form 1040-ES quarterly tax reserves.
 - **Configurable Sender Profile & Reusable Payment Presets:** Stores your business details, tax reserve rate, payment terms, and named **Payment Instructions** and **Payment Terms** presets (supporting dynamic `{{DAYS}}`, `{{DUE_DATE}}`, and `{{INVOICE_NUMBER}}` tokens) that cascade from Settings -> Client -> Invoice snapshots.
 - **Google Docs Template -> Local PDF Pipeline:** Populates a styled Google Docs invoice template via the Google Docs & Drive APIs, exports a single-page PDF to local disk, streams it directly in the browser, and restores template placeholders using recursive structural document coordinates.
@@ -37,14 +37,15 @@ SoloLedger is built for independent contractors who want instant visibility into
 |           Zod Validation • Scalar API Reference (/reference)          |
 +-----------------------------------+-----------------------------------+
 
-|      Database Layer (libSQL)      |         Storage & Doc Ports       |
-|   Local SQLite or Cloud Turso     |     DocGenerator • PdfStorage     |
-+-----------------------------------+-----------------+-----------------+
-                                                      |
-                                      +---------------+---------------+
-                                      v                               v
-                            Google Docs & Drive             Pluggable Storage
-                         (In-Place PDF Export)       (Disk / Memory / Netlify Blobs)
+|      Drizzle ORM + libSQL        |           Adapter Interfaces          |
+|   SQLite (local.db) / Turso      | DocumentGenerator • PdfStorage • Email|
++----------------------------------+-------------------+-------------------+
+                                                       |
+                            +--------------------------+--------------------------+
+                            v                          v                          v
+                  Google Docs & Drive        PdfStorage Adapters         EmailSender Adapters
+               (Template -> PDF Export)   (Local / Memory / Blobs)       (Resend API / Memory)
+
 
 ```
 
@@ -79,6 +80,8 @@ Key design trade-offs are documented in [`docs/adr/`](./docs/adr/):
 3. **[ADR 003 — In-Place Google Docs Template Population with Structural Coordinate Restoration](./docs/adr/003-google-docs-template-snapshot-pipeline.md):** How editing a shared template in place and restoring via recursive structural coordinates avoids Google Service Account `0 GB` storage quota limits and value-collision bugs.
 4. **[ADR 004 — Self-Hosted Single-Owner Auth with Better Auth](./docs/adr/004-single-owner-better-auth.md):** Why embedding Better Auth directly into the Hono API with a Drizzle SQLite adapter and an `OWNER_EMAIL` registration hook protects SSR routes and endpoints without external auth fees or third-party SaaS dependencies.
 5. **[ADR 005 — Dual-Mode Serverless Deployment on Netlify with Turso and Netlify Blobs](./docs/adr/005-netlify-serverless-deployment.md):** How pre-bundling TanStack Start SSR and Hono API functions with `esbuild` (`@libsql/client/web`) and persisting PDFs in Netlify Blobs delivers zero-cost, same-origin cloud hosting.
+6. **[ADR 006 — Zero-Dependency Resend Email Delivery & Overdue Follow-Up Pipeline](./docs/adr/006-resend-invoice-email-delivery.md):** How a `fetch`-based Resend REST adapter and `MemoryEmailSender` deliver PDF-attached invoices and overdue nudges without bloating the serverless bundle.
+
 
 ---
 
@@ -123,8 +126,10 @@ BETTER_AUTH_SECRET=replace-with-a-random-32-plus-character-secret
 BETTER_AUTH_URL=http://localhost:8787
 WEB_ORIGIN=http://yourdomain.com
 OWNER_EMAIL=your@email.com
+# Optional: Resend API for direct invoice & reminder emails (EMAIL_FROM falls back to OWNER_EMAIL)
+# RESEND_API_KEY=re_...
+# EMAIL_FROM=Niklas Dahlqvist <invoices@yourdomain.com>
 ```
-
 
 Place your Service Account JSON key at `service-account.json` in the repository root and share your Google Doc invoice template with the Service Account's `client_email` as **Editor**.
 
