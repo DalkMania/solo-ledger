@@ -11,7 +11,9 @@ const router = createRouter()
   .openapi(routes.getOne, handlers.getOne)
   .openapi(routes.update, handlers.update)
   .openapi(routes.updateStatus, handlers.updateStatus)
-  .openapi(routes.generatePdf, handlers.generatePdf);
+  .openapi(routes.generatePdf, handlers.generatePdf)
+  .openapi(routes.send, handlers.send)
+  .openapi(routes.remind, handlers.remind);
 
 router.get("/invoices/:id/pdf", async (c) => {
   const db = c.get("db");

@@ -380,3 +380,51 @@ export function useUpdateInvoiceMutation(onSuccessCallback?: () => void) {
     onError: () => toast.error("Failed to update invoice"),
   });
 }
+
+export type SendInvoiceEmailInput = Parameters<typeof api.api.invoices[":id"]["send"]["$post"]>[0]["json"];
+
+export function useSendInvoiceEmailMutation(onSuccessCallback?: () => void) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({ id, json }: { id: string; json: SendInvoiceEmailInput }) => {
+      const res = await api.api.invoices[":id"].send.$post({
+        param: { id },
+        json,
+      });
+      if (!res.ok) {
+        throw new Error("Failed to send invoice email");
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      onSuccessCallback?.();
+      toast.success("Invoice emailed with PDF attached");
+      void queryClient.invalidateQueries({ queryKey: queryKeys.invoices });
+    },
+    onError: () => toast.error("Failed to send invoice email"),
+  });
+}
+
+export function useRemindInvoiceEmailMutation(onSuccessCallback?: () => void) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({ id, json }: { id: string; json: SendInvoiceEmailInput }) => {
+      const res = await api.api.invoices[":id"].remind.$post({
+        param: { id },
+        json,
+      });
+      if (!res.ok) {
+        throw new Error("Failed to send payment reminder");
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      onSuccessCallback?.();
+      toast.success("Payment reminder sent");
+      void queryClient.invalidateQueries({ queryKey: queryKeys.invoices });
+    },
+    onError: () => toast.error("Failed to send payment reminder"),
+  });
+}

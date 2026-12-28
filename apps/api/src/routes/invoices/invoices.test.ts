@@ -309,4 +309,118 @@ describe("invoices & 1099 Stats API", () => {
 
     expect(patchRes.status).toBe(400);
   });
+  it("sends an invoice email with attached PDF, flips draft -> sent, and stamps sentAt", async () => {
+    const clientRes = await client.api.clients.$post({
+      json: {
+        name: "Acme Email Client",
+        email: "ap@acme-email.test",
+        billingType: "flat",
+        defaultRateCents: 250000,
+        paymentTermsDays: 15,
+      },
+    });
+    if (clientRes.status !== 201)
+      throw new Error("Expected 201");
+    const createdClient = await clientRes.json();
+
+    const invRes = await client.api.invoices.$post({
+      json: {
+        clientId: createdClient.id,
+        invoiceNumber: "INV-2026-0090",
+        status: "draft",
+        issueDate: "2026-07-01",
+        dueDate: "2026-07-16",
+        taxRateBps: 3000,
+        lineItems: [
+          {
+            billingType: "flat",
+            description: "Q3 Architecture Audit",
+            quantity: 1,
+            unitPriceCents: 250000,
+          },
+        ],
+      },
+    });
+    if (invRes.status !== 201)
+      throw new Error("Expected 201");
+    const created = await invRes.json();
+
+    const sendRes = await client.api.invoices[":id"].send.$post({
+      param: { id: created.id },
+      json: {},
+    });
+
+    expect(sendRes.status).toBe(200);
+    if (sendRes.status !== 200)
+      throw new Error("Expected 200");
+    const sentInvoice = await sendRes.json();
+    expect(sentInvoice.status).toBe("sent");
+    expect(sentInvoice.sentAt).toBeTruthy();
+    expect(sentInvoice.localPdfPath).toBe("/fake/invoices/INV-2026-0090.pdf");
+
+    expect(services.emailSender.sentEmails).toHaveLength(1);
+    expect(services.emailSender.sentEmails[0]?.to).toBe("ap@acme-email.test");
+    expect(services.emailSender.sentEmails[0]?.attachments?.[0]?.filename).toBe("INV-2026-0090.pdf");
+  });
+
+  it("sends a payment reminder for an unpaid invoice and rejects reminders on paid invoices", async () => {
+    const clientRes = await client.api.clients.$post({
+      json: {
+        name: "Overdue Client",
+        email: "billing@overdue.test",
+        billingType: "flat",
+        defaultRateCents: 120000,
+        paymentTermsDays: 10,
+      },
+    });
+    if (clientRes.status !== 201)
+      throw new Error("Expected 201");
+    const createdClient = await clientRes.json();
+
+    const invRes = await client.api.invoices.$post({
+      json: {
+        clientId: createdClient.id,
+        invoiceNumber: "INV-2026-0091",
+        status: "sent",
+        issueDate: "2026-07-01",
+        dueDate: "2026-07-11",
+        taxRateBps: 3000,
+        lineItems: [
+          {
+            billingType: "flat",
+            description: "Consulting Retainer",
+            quantity: 1,
+            unitPriceCents: 120000,
+          },
+        ],
+      },
+    });
+    if (invRes.status !== 201)
+      throw new Error("Expected 201");
+    const created = await invRes.json();
+
+    const remindRes = await client.api.invoices[":id"].remind.$post({
+      param: { id: created.id },
+      json: { message: "Custom polite nudge message" },
+    });
+
+    expect(remindRes.status).toBe(200);
+    if (remindRes.status !== 200)
+      throw new Error("Expected 200");
+    const reminded = await remindRes.json();
+    expect(reminded.lastReminderSentAt).toBeTruthy();
+    expect(services.emailSender.sentEmails[0]?.text).toBe("Custom polite nudge message");
+
+    // Mark paid -> reminder should now fail with 400
+    await client.api.invoices[":id"].status.$patch({
+      param: { id: created.id },
+      json: { status: "paid", paidDate: "2026-07-15" },
+    });
+
+    const blockedRemindRes = await client.api.invoices[":id"].remind.$post({
+      param: { id: created.id },
+      json: {},
+    });
+    expect(blockedRemindRes.status).toBe(400);
+  });
 });

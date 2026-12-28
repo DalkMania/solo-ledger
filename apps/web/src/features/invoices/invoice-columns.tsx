@@ -1,7 +1,7 @@
 import type { ColumnDef } from "@tanstack/react-table";
 
 import { getEffectiveInvoiceStatus } from "@solo-ledger/shared";
-import { ArrowUpDown, FileText, Loader2, Pencil } from "lucide-react";
+import { ArrowUpDown, BellRing, FileText, Loader2, Mail, Pencil } from "lucide-react";
 
 import type { InvoiceListItem } from "@/lib/queries";
 
@@ -16,6 +16,7 @@ type InvoiceColumnsActions = {
   onEdit: (invoice: InvoiceListItem) => void;
   onMarkPaid: (invoice: InvoiceListItem) => void;
   onGeneratePdf: (id: string) => void;
+  onSendEmail: (invoice: InvoiceListItem, mode: "send" | "remind") => void;
 };
 
 export function getInvoiceColumns({
@@ -24,6 +25,7 @@ export function getInvoiceColumns({
   onEdit,
   onMarkPaid,
   onGeneratePdf,
+  onSendEmail,
 }: InvoiceColumnsActions): ColumnDef<InvoiceListItem>[] {
   return [
     {
@@ -108,23 +110,48 @@ export function getInvoiceColumns({
       header: "Status",
       cell: ({ row }) => {
         const { status, daysOverdue } = getEffectiveInvoiceStatus(row.original);
+        const { paidDate, sentAt, lastReminderSentAt } = row.original;
+
         return (
           <div className="flex flex-col items-start gap-0.5">
             <InvoiceStatusBadge status={status} daysOverdue={daysOverdue} />
-            {row.original.paidDate && (
-              <span className="text-[11px] tabular-nums text-muted-foreground">
-                {row.original.paidDate}
-              </span>
-            )}
+            {paidDate
+              ? (
+                  <span className="text-[11px] tabular-nums text-muted-foreground">
+                    Paid
+                    {" "}
+                    {paidDate}
+                  </span>
+                )
+              : lastReminderSentAt
+                ? (
+                    <span className="text-[11px] tabular-nums text-muted-foreground">
+                      Reminded
+                      {" "}
+                      {lastReminderSentAt.slice(0, 10)}
+                    </span>
+                  )
+                : sentAt
+                  ? (
+                      <span className="text-[11px] tabular-nums text-muted-foreground">
+                        Sent
+                        {" "}
+                        {sentAt.slice(0, 10)}
+                      </span>
+                    )
+                  : null}
           </div>
         );
       },
     },
+
     {
       id: "actions",
       header: () => <div className="text-right">Actions</div>,
       cell: ({ row }) => {
         const inv = row.original;
+        const { status: effectiveStatus } = getEffectiveInvoiceStatus(inv);
+        const isOverdue = effectiveStatus === "overdue";
         const marking = isMarkingPaid(inv.id);
         const generating = isGeneratingPdf(inv.id);
 
@@ -141,6 +168,26 @@ export function getInvoiceColumns({
                 >
                   <Pencil className="mr-1.5 h-3.5 w-3.5" />
                   Edit
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => onSendEmail(inv, isOverdue ? "remind" : "send")}
+                >
+                  {isOverdue
+                    ? (
+                        <>
+                          <BellRing className="mr-1.5 h-3.5 w-3.5 text-amber-400" />
+                          Remind
+                        </>
+                      )
+                    : (
+                        <>
+                          <Mail className="mr-1.5 h-3.5 w-3.5" />
+                          {inv.sentAt ? "Resend" : "Send"}
+                        </>
+                      )}
                 </Button>
                 <Button
                   type="button"
@@ -184,5 +231,6 @@ export function getInvoiceColumns({
         );
       },
     },
+
   ];
 }

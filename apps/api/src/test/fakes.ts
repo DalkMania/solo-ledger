@@ -7,6 +7,8 @@ import type {
   PdfStorage,
 } from "../services/pdf-pipeline.js";
 
+import { MemoryEmailSender } from "../services/email/memory.email-sender.js";
+
 export class FakeDocumentGenerator implements DocumentGenerator {
   public calls: InvoiceDocumentPayload[] = [];
 
@@ -36,5 +38,6 @@ export class FakePdfStorage implements PdfStorage {
 export function createFakeServices() {
   const documentGenerator = new FakeDocumentGenerator();
   const pdfStorage = new FakePdfStorage();
-  return { documentGenerator, pdfStorage };
+  const emailSender = new MemoryEmailSender();
+  return { documentGenerator, pdfStorage, emailSender };
 }

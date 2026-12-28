@@ -144,9 +144,55 @@ export const generatePdf = createRoute({
   },
 });
 
+export const sendInvoiceEmailSchema = z.object({
+  to: z.email().optional(),
+  subject: z.string().min(1).max(300).optional(),
+  message: z.string().min(1).max(5000).optional(),
+});
+
+export const send = createRoute({
+  path: "/invoices/{id}/send",
+  method: "post",
+  tags,
+  request: {
+    params: IdUUIDParamsSchema,
+    body: jsonContent(sendInvoiceEmailSchema, "Optional custom recipient, subject, and message"),
+  },
+  responses: {
+    [HttpStatusCodes.OK]: jsonContent(invoiceWithRelationsSchema, "Sent invoice with updated sentAt timestamp"),
+    [HttpStatusCodes.BAD_REQUEST]: jsonContent(z.object({
+      message: z.string(),
+    }), "Email sender not configured"),
+    [HttpStatusCodes.NOT_FOUND]: jsonContent(z.object({
+      message: z.string(),
+    }), "Invoice not found"),
+  },
+});
+
+export const remind = createRoute({
+  path: "/invoices/{id}/remind",
+  method: "post",
+  tags,
+  request: {
+    params: IdUUIDParamsSchema,
+    body: jsonContent(sendInvoiceEmailSchema, "Optional custom recipient, subject, and message"),
+  },
+  responses: {
+    [HttpStatusCodes.OK]: jsonContent(invoiceWithRelationsSchema, "Invoice with updated lastReminderSentAt timestamp"),
+    [HttpStatusCodes.BAD_REQUEST]: jsonContent(z.object({
+      message: z.string(),
+    }), "Cannot remind on a paid invoice"),
+    [HttpStatusCodes.NOT_FOUND]: jsonContent(z.object({
+      message: z.string(),
+    }), "Invoice not found"),
+  },
+});
+
 export type ListInvoicesRoute = typeof list;
 export type CreateInvoiceRoute = typeof create;
 export type GetOneInvoiceRoute = typeof getOne;
 export type UpdateInvoiceStatusRoute = typeof updateStatus;
 export type GeneratePdfRoute = typeof generatePdf;
 export type UpdateInvoiceRoute = typeof update;
+export type SendInvoiceRoute = typeof send;
+export type RemindInvoiceRoute = typeof remind;

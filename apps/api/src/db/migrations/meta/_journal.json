@@ -50,6 +50,13 @@
       "when": 1798358169583,
       "tag": "0006_outstanding_yellowjacket",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1798447849990,
+      "tag": "0007_fast_gravity",
+      "breakpoints": true
     }
   ]
 }

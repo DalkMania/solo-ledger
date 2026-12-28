@@ -9,6 +9,7 @@ import { CreateInvoiceSheet } from "@/features/invoices/create-invoice-sheet";
 import { EditInvoiceSheet } from "@/features/invoices/edit-invoice-sheet";
 import { getInvoiceColumns } from "@/features/invoices/invoice-columns";
 import { MarkPaidDialog } from "@/features/invoices/mark-paid-dialog";
+import { SendInvoiceDialog } from "@/features/invoices/send-invoice-dialog";
 import {
   clientsQueryOptions,
   invoicesQueryOptions,
@@ -40,6 +41,10 @@ function InvoicesPage() {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [payingInvoice, setPayingInvoice] = useState<InvoiceListItem | null>(null);
   const [editingInvoice, setEditingInvoice] = useState<InvoiceListItem | null>(null);
+  const [emailDialog, setEmailDialog] = useState<{
+    invoice: InvoiceListItem;
+    mode: "send" | "remind";
+  } | null>(null);
 
   const { data: invoices = [], isLoading } = useInvoicesQuery();
   const generatePdf = useGenerateInvoicePdfMutation();
@@ -52,6 +57,7 @@ function InvoicesPage() {
         onEdit: invoice => setEditingInvoice(invoice),
         onMarkPaid: invoice => setPayingInvoice(invoice),
         onGeneratePdf: id => generatePdf.mutate(id),
+        onSendEmail: (invoice, mode) => setEmailDialog({ invoice, mode }),
       }),
     [payingInvoice?.id, generatePdf],
   );
@@ -135,6 +141,18 @@ function InvoicesPage() {
         onOpenChange={(open) => {
           if (!open)
             setEditingInvoice(null);
+        }}
+      />
+      1.
+      <SendInvoiceDialog
+        key={emailDialog
+          ? `${emailDialog.mode}-${emailDialog.invoice.id}`
+          : "email-closed"}
+        invoice={emailDialog?.invoice ?? null}
+        mode={emailDialog?.mode ?? "send"}
+        onOpenChange={(open) => {
+          if (!open)
+            setEmailDialog(null);
         }}
       />
     </Container>

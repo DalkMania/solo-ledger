@@ -30,6 +30,8 @@ export const invoices = sqliteTable(
     notes: text("notes"),
     googleDocId: text("google_doc_id"),
     localPdfPath: text("local_pdf_path"),
+    sentAt: text("sent_at"), // ISO timestamp when initial invoice email was sent
+    lastReminderSentAt: text("last_reminder_sent_at"), // ISO timestamp of latest overdue nudge
     createdAt: text("created_at")
       .notNull()
       .default(sql`(datetime('now'))`),
@@ -97,6 +99,8 @@ export const insertInvoiceSchema = createInsertSchema(invoices, {
     taxReserveCents: true,
     googleDocId: true,
     localPdfPath: true,
+    sentAt: true,
+    lastReminderSentAt: true,
     createdAt: true,
     updatedAt: true,
   })

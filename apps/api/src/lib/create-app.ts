@@ -3,11 +3,13 @@ import { notFound, onError, serveEmojiFavicon } from "stoker/middlewares";
 import { defaultHook } from "stoker/openapi";
 
 import type { Database } from "../db/index.js";
+import type { EmailSender } from "../services/email/index.js";
 import type { DocumentGenerator, PdfStorage } from "../services/pdf-pipeline.js";
 
 export type AppServices = {
   documentGenerator: DocumentGenerator;
   pdfStorage: PdfStorage;
+  emailSender?: EmailSender;
 };
 
 export type AppBindings = {

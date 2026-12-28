@@ -31,6 +31,8 @@ const apiEnvSchema = z.object({
   BETTER_AUTH_URL: z.url().default("http://localhost:8787"),
   WEB_ORIGIN: z.url().default("http://localhost:3000"),
   OWNER_EMAIL: z.email().optional(),
+  RESEND_API_KEY: z.string().min(1).optional(),
+  EMAIL_FROM: z.string().min(1).optional(),
   STORAGE_DRIVER: z.enum(["local", "memory", "netlify-blobs"]).default("local"),
 });
 

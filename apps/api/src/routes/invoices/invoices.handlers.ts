@@ -15,6 +15,8 @@ import type {
   GeneratePdfRoute,
   GetOneInvoiceRoute,
   ListInvoicesRoute,
+  RemindInvoiceRoute,
+  SendInvoiceRoute,
   UpdateInvoiceRoute,
   UpdateInvoiceStatusRoute,
 } from "./invoices.routes.js";
@@ -437,4 +439,178 @@ export const update: RouteHandler<UpdateInvoiceRoute, AppBindings> = async (c) =
   }
 
   return c.json(fullInvoice, HttpStatusCodes.OK);
+};
+
+async function ensureInvoicePdfBuffer(
+  db: AppBindings["Variables"]["db"],
+  services: AppBindings["Variables"]["services"],
+  invoice: NonNullable<Awaited<ReturnType<typeof db.query.invoices.findFirst>>> & {
+    client: NonNullable<Awaited<ReturnType<typeof db.query.clients.findFirst>>>;
+    lineItems: Array<{ description: string; quantity: number; unitPriceCents: number; lineTotalCents: number }>;
+  },
+) {
+  if (invoice.localPdfPath) {
+    const existingBuffer = await services.pdfStorage.readPdf(invoice.localPdfPath);
+    if (existingBuffer) {
+      return existingBuffer;
+    }
+  }
+  const { googleDocId, pdfBuffer } = await renderInvoicePdfBuffer(db, services.documentGenerator, invoice);
+  const localPdfPath = await services.pdfStorage.savePdf(`${invoice.invoiceNumber}.pdf`, pdfBuffer);
+  await db.update(invoices).set({ googleDocId, localPdfPath }).where(eq(invoices.id, invoice.id));
+  return pdfBuffer;
+}
+
+export const send: RouteHandler<SendInvoiceRoute, AppBindings> = async (c) => {
+  const db = c.get("db");
+  const services = c.get("services");
+  const { id } = c.req.valid("param");
+  const payload = c.req.valid("json");
+
+  if (!services.emailSender) {
+    return c.json({ message: "Email sender is not configured" }, HttpStatusCodes.BAD_REQUEST);
+  }
+
+  const invoice = await db.query.invoices.findFirst({
+    where: eq(invoices.id, id),
+    with: {
+      client: true,
+      lineItems: {
+        orderBy: (fields, { asc }) => [
+          asc(fields.sortOrder),
+        ],
+      },
+    },
+  });
+
+  if (!invoice) {
+    return c.json({ message: "Invoice not found" }, HttpStatusCodes.NOT_FOUND);
+  }
+
+  const pdfBuffer = await ensureInvoicePdfBuffer(db, services, invoice);
+  const recipient = payload.to ?? invoice.client.email;
+  const subject = payload.subject ?? `Invoice ${invoice.invoiceNumber} (${formatCurrency(invoice.subtotalCents)})`;
+  const text = payload.message ?? [
+    `Hi ${invoice.client.name},`,
+    "",
+    `Please find attached invoice ${invoice.invoiceNumber} for ${formatCurrency(invoice.subtotalCents)}, due on ${invoice.dueDate}.`,
+    invoice.paymentInstructions
+      ? `\nPayment Instructions:\n${invoice.paymentInstructions}`
+      : "",
+  ].filter(Boolean).join("\n");
+
+  await services.emailSender.sendEmail({
+    to: recipient,
+    subject,
+    text,
+    attachments: [
+      { filename: `${invoice.invoiceNumber}.pdf`, content: pdfBuffer },
+    ],
+  });
+
+  const nextStatus = invoice.status === "draft"
+    ? "sent"
+    : invoice.status;
+  await db
+    .update(invoices)
+    .set({
+      status: nextStatus,
+      sentAt: new Date().toISOString(),
+    })
+    .where(eq(invoices.id, id));
+
+  const updated = await db.query.invoices.findFirst({
+    where: eq(invoices.id, id),
+    with: {
+      client: true,
+      lineItems: {
+        orderBy: (fields, { asc }) => [
+          asc(fields.sortOrder),
+        ],
+      },
+    },
+  });
+
+  if (!updated) {
+    throw new Error("Updated invoice could not be loaded");
+  }
+
+  return c.json(updated, HttpStatusCodes.OK);
+};
+
+export const remind: RouteHandler<RemindInvoiceRoute, AppBindings> = async (c) => {
+  const db = c.get("db");
+  const services = c.get("services");
+  const { id } = c.req.valid("param");
+  const payload = c.req.valid("json");
+
+  if (!services.emailSender) {
+    return c.json({ message: "Email sender is not configured" }, HttpStatusCodes.BAD_REQUEST);
+  }
+
+  const invoice = await db.query.invoices.findFirst({
+    where: eq(invoices.id, id),
+    with: {
+      client: true,
+      lineItems: {
+        orderBy: (fields, { asc }) => [
+          asc(fields.sortOrder),
+        ],
+      },
+    },
+  });
+
+  if (!invoice) {
+    return c.json({ message: "Invoice not found" }, HttpStatusCodes.NOT_FOUND);
+  }
+
+  if (invoice.status === "paid") {
+    return c.json({ message: "Cannot send a reminder for a paid invoice" }, HttpStatusCodes.BAD_REQUEST);
+  }
+
+  const pdfBuffer = await ensureInvoicePdfBuffer(db, services, invoice);
+  const recipient = payload.to ?? invoice.client.email;
+  const subject = payload.subject ?? `Reminder: Invoice ${invoice.invoiceNumber} (Due ${invoice.dueDate})`;
+  const text = payload.message ?? [
+    `Hi ${invoice.client.name},`,
+    "",
+    `This is a friendly reminder regarding invoice ${invoice.invoiceNumber} for ${formatCurrency(invoice.subtotalCents)}, which was due on ${invoice.dueDate}.`,
+    invoice.paymentInstructions
+      ? `\nPayment Instructions:\n${invoice.paymentInstructions}`
+      : "",
+  ].filter(Boolean).join("\n");
+
+  await services.emailSender.sendEmail({
+    to: recipient,
+    subject,
+    text,
+    attachments: [
+      { filename: `${invoice.invoiceNumber}.pdf`, content: pdfBuffer },
+    ],
+  });
+
+  await db
+    .update(invoices)
+    .set({
+      lastReminderSentAt: new Date().toISOString(),
+    })
+    .where(eq(invoices.id, id));
+
+  const updated = await db.query.invoices.findFirst({
+    where: eq(invoices.id, id),
+    with: {
+      client: true,
+      lineItems: {
+        orderBy: (fields, { asc }) => [
+          asc(fields.sortOrder),
+        ],
+      },
+    },
+  });
+
+  if (!updated) {
+    throw new Error("Updated invoice could not be loaded");
+  }
+
+  return c.json(updated, HttpStatusCodes.OK);
 };
