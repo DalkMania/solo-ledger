@@ -1,12 +1,13 @@
 import type { ColumnDef } from "@tanstack/react-table";
 
 import { EXPENSE_CATEGORY_LABELS } from "@solo-ledger/shared";
-import { ArrowUpDown, Pencil, Trash2 } from "lucide-react";
+import { ArrowUpDown, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 
 import type { ExpenseListItem } from "@/lib/queries";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { formatCurrency } from "@/lib/format";
 
 type ExpenseColumnsActions = {
@@ -123,31 +124,40 @@ export function getExpenseColumns({
       cell: ({ row }) => {
         const exp = row.original;
         return (
-          <div className="flex items-center justify-end gap-1">
-            <Button
-              type="button"
-              size="icon"
-              variant="ghost"
-              className="h-8 w-8 text-muted-foreground hover:text-foreground"
-              onClick={() => onEdit(exp)}
-              aria-label={`Edit ${exp.vendor}`}
-            >
-              <Pencil className="h-4 w-4" />
-            </Button>
-            <Button
-              type="button"
-              size="icon"
-              variant="ghost"
-              className="h-8 w-8 text-muted-foreground hover:text-destructive"
-              disabled={isDeleting(exp.id)}
-              onClick={() => onDelete(exp.id)}
-              aria-label={`Delete ${exp.vendor}`}
-            >
-              <Trash2 className="h-4 w-4" />
-            </Button>
+          <div className="flex justify-end">
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={(
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-xs"
+                    aria-label={`Actions for ${exp.vendor}`}
+                  />
+                )}
+              >
+                <MoreHorizontal className="h-4 w-4" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onClick={() => onEdit(exp)}>
+                  <Pencil />
+                  Edit Expense
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  variant="destructive"
+                  disabled={isDeleting(exp.id)}
+                  onClick={() => onDelete(exp.id)}
+                >
+                  <Trash2 />
+                  Delete Expense
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         );
       },
     },
+
   ];
 }

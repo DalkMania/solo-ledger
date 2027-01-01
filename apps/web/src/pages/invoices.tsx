@@ -119,7 +119,6 @@ export function InvoicesPage() {
             setEditingInvoice(null);
         }}
       />
-      1.
       <SendInvoiceDialog
         key={emailDialog
           ? `${emailDialog.mode}-${emailDialog.invoice.id}`

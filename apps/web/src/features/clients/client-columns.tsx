@@ -1,11 +1,12 @@
 import type { ColumnDef } from "@tanstack/react-table";
 
-import { ArrowUpDown, Pencil } from "lucide-react";
+import { ArrowUpDown, MoreHorizontal, Pencil } from "lucide-react";
 
 import type { ClientListItem } from "@/lib/queries";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { formatCurrency } from "@/lib/format";
 
 export function createClientColumns(onEdit: (client: ClientListItem) => void): ColumnDef<ClientListItem>[] {
@@ -100,20 +101,32 @@ export function createClientColumns(onEdit: (client: ClientListItem) => void): C
     },
     {
       id: "actions",
-      header: "Actions",
+      header: () => <div className="text-right">Actions</div>,
       cell: ({ row }) => (
         <div className="flex justify-end">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            aria-label={`Edit ${row.original.name}`}
-            onClick={() => onEdit(row.original)}
-          >
-            <Pencil className="h-3.5 w-3.5" />
-          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={(
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label={`Actions for ${row.original.name}`}
+                />
+              )}
+            >
+              <MoreHorizontal className="h-4 w-4" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onClick={() => onEdit(row.original)}>
+                <Pencil />
+                Edit Client
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       ),
     },
+
   ];
 }

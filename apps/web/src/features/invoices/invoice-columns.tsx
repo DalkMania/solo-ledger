@@ -1,11 +1,12 @@
 import type { ColumnDef } from "@tanstack/react-table";
 
 import { getEffectiveInvoiceStatus } from "@solo-ledger/shared";
-import { ArrowUpDown, BellRing, FileText, Loader2, Mail, Pencil } from "lucide-react";
+import { ArrowUpDown, BellRing, CheckCircle2, ExternalLink, FileText, Loader2, Mail, MoreHorizontal, Pencil } from "lucide-react";
 
 import type { InvoiceListItem } from "@/lib/queries";
 
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { formatCurrency } from "@/lib/format";
 
 import { InvoiceStatusBadge } from "./invoice-status-badge";
@@ -156,77 +157,66 @@ export function getInvoiceColumns({
         const generating = isGeneratingPdf(inv.id);
 
         return (
-          <div className="flex flex-wrap justify-end gap-2">
-            {inv.status !== "paid" && (
-              <>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => onEdit(inv)}
-                  aria-label={`Edit ${inv.invoiceNumber}`}
-                >
-                  <Pencil className="mr-1.5 h-3.5 w-3.5" />
-                  Edit
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={() => onSendEmail(inv, isOverdue ? "remind" : "send")}
-                >
-                  {isOverdue
-                    ? (
-                        <>
-                          <BellRing className="mr-1.5 h-3.5 w-3.5 text-amber-400" />
-                          Remind
-                        </>
-                      )
-                    : (
-                        <>
-                          <Mail className="mr-1.5 h-3.5 w-3.5" />
-                          {inv.sentAt ? "Resend" : "Send"}
-                        </>
-                      )}
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="secondary"
-                  disabled={marking}
-                  onClick={() => onMarkPaid(inv)}
-                >
-                  {marking && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
-                  Mark Paid
-                </Button>
-              </>
-            )}
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={generating}
-              onClick={() => onGeneratePdf(inv.id)}
-            >
-              {generating
-                ? (
-                    <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-                  )
-                : (
-                    <FileText className="mr-1.5 h-3.5 w-3.5" />
-                  )}
-              {inv.localPdfPath ? "Regenerate PDF" : "Generate PDF"}
-            </Button>
-            {inv.localPdfPath && (
-              <a
-                href={`/api/invoices/${inv.id}/pdf`}
-                target="_blank"
-                rel="noreferrer"
-                className={buttonVariants({ variant: "ghost", size: "sm" })}
+          <div className="flex justify-end">
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={(
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-xs"
+                    aria-label={`Actions for ${inv.invoiceNumber}`}
+                  />
+                )}
               >
-                View PDF
-              </a>
-            )}
+                <MoreHorizontal className="h-4 w-4" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                {inv.status !== "paid" && (
+                  <>
+                    <DropdownMenuItem onClick={() => onEdit(inv)}>
+                      <Pencil />
+                      Edit Invoice
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => onSendEmail(inv, isOverdue ? "remind" : "send")}>
+                      {isOverdue
+                        ? <BellRing className="text-amber-400" />
+                        : <Mail />}
+                      {isOverdue
+                        ? "Send Reminder"
+                        : inv.sentAt ? "Resend Invoice" : "Send Invoice"}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem disabled={marking} onClick={() => onMarkPaid(inv)}>
+                      {marking
+                        ? <Loader2 className="animate-spin" />
+                        : <CheckCircle2 />}
+                      Mark Paid
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                  </>
+                )}
+                <DropdownMenuItem disabled={generating} onClick={() => onGeneratePdf(inv.id)}>
+                  {generating
+                    ? <Loader2 className="animate-spin" />
+                    : <FileText />}
+                  {inv.localPdfPath ? "Regenerate PDF" : "Generate PDF"}
+                </DropdownMenuItem>
+                {inv.localPdfPath && (
+                  <DropdownMenuItem
+                    render={(
+                      <a
+                        href={`/api/invoices/${inv.id}/pdf`}
+                        target="_blank"
+                        rel="noreferrer"
+                      />
+                    )}
+                  >
+                    <ExternalLink />
+                    View PDF
+                  </DropdownMenuItem>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         );
       },
